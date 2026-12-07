@@ -51,6 +51,6 @@
         "@axisparkjs/di": "1.6.1",
         "@axisparkjs/logger": "1.6.1",
         "@axisparkjs/store": "1.6.1",
-        "redis": "6.3.1"
+        "redis": "6.4.0"
     }
 }

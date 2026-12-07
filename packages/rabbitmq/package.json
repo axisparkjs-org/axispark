@@ -51,7 +51,7 @@
         "@axisparkjs/core": "1.6.1",
         "@axisparkjs/di": "1.6.1",
         "@axisparkjs/logger": "1.6.1",
-        "amqplib": "2.3.1",
+        "amqplib": "2.4.2",
         "amqp-connection-manager": "5.0.1"
     }
 }
