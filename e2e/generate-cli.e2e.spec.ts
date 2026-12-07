@@ -66,8 +66,9 @@ describe('create command - CLI', () => {
         const packageJson = JSON.parse(await readFile(path.join(projectPath, 'package.json'), 'utf8'));
 
         expect(packageJson.name).toBe(projectName);
+        expect(packageJson.devDependencies['@axisparkjs/cli']).toBe(packageJson.dependencies['@axisparkjs/core']);
         expect(packageJson.scripts).toMatchObject({
-            build: 'tsc',
+            build: 'axispark build',
             start: 'node dist/index.bootstrap.js',
             dev: 'nodemon --exec ts-node src/index.bootstrap.ts'
         });

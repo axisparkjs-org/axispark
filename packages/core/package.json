@@ -51,6 +51,10 @@
         "@axisparkjs/common": "1.6.1",
         "@axisparkjs/di": "1.6.1",
         "@axisparkjs/logger": "1.6.1",
-        "fast-glob": "^3.3.3"
+        "fast-glob": "^3.3.3",
+        "picomatch": "^2.3.1"
+    },
+    "devDependencies": {
+        "@types/picomatch": "^2.3.4"
     }
 }
