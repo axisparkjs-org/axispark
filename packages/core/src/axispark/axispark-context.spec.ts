@@ -42,7 +42,7 @@ describe('AxiSparkContext', () => {
 
         it('should create the default private configuration', () => {
             expect(context.privateConfig).toEqual({
-                scanner: 'file-system',
+                scanner: 'auto',
                 wait: true
             });
         });

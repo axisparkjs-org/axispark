@@ -9,6 +9,7 @@ The complete guide is in the [Getting Started documentation](https://axisparkjs.
 - Creates the application with `AxiSparkFactory.create()` and manages its lifecycle (`init`, `run`, `destroy`).
 - Registers plugins with `app.use()` and runs their `onRegister`, `onStart` and `onStop` hooks in dependency order.
 - Scans the application `basePath` to discover decorated classes such as controllers, jobs or repositories. The `scanner` option selects the loaded files with `include` and `exclude` glob patterns.
+- Starts the applications built with `axispark build` from their module manifest, without walking the file system.
 - Loads typed and validated application settings from the environment variables and `.env` files with the `settings` option, available in `app.settings` and by injection with `@EnvSettings()`.
 - Reports the application, plugin and `@HealthCheck` status through the `HealthEngine`.
 
@@ -83,3 +84,9 @@ app.use(HttpPlugin, HttpPluginOptionsFactory.create({ port: app.settings.port })
 ```
 
 The reader has the `string`, `int`, `float`, `boolean`, `enum`, `url`, `json` and `list` methods. The settings object is deeply frozen and is injected with `@EnvSettings()` or the `AXISPARK_ENV_SETTINGS` token.
+
+## Module manifest
+
+`axispark build`, of [`@axisparkjs/cli`](https://www.npmjs.com/package/@axisparkjs/cli), writes `axispark.manifest.json` in the output folder, with every `.js`, `.mjs` and `.cjs` file in it. When the `basePath` has a manifest, the application uses the `ManifestScanner`: it applies the `scanner.include` and `scanner.exclude` patterns to that list and imports the matching files. Without a manifest, as in development, the `FileSystemScanner` searches the file system.
+
+A file added to the output folder after the build is not loaded until `axispark build` runs again, and the application does not start if a listed file that it has to load is missing. Set the `AXISPARK_SCANNER` environment variable to force a scanner: `auto` (default), `file-system`, `manifest` or `null`, which loads nothing.

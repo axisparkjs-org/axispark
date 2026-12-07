@@ -15,6 +15,7 @@ const CommandMock = jest.fn(() => ({
 }));
 
 const createCommand = { name: 'create' };
+const buildCommand = { name: 'build' };
 const handleCliError = jest.fn();
 
 jest.mock('commander', () => ({
@@ -23,6 +24,10 @@ jest.mock('commander', () => ({
 
 jest.mock('./commands/create', () => ({
     createCommand
+}));
+
+jest.mock('./commands/build', () => ({
+    buildCommand
 }));
 
 jest.mock('./errors', () => ({
@@ -55,6 +60,7 @@ describe('CLI', () => {
         expect(description).toHaveBeenCalledWith('CLI for AxiSpark.js');
         expect(option).toHaveBeenCalledWith('--verbose', 'print the stack trace of the errors');
         expect(addCommand).toHaveBeenCalledWith(createCommand);
+        expect(addCommand).toHaveBeenCalledWith(buildCommand);
         expect(parseAsync).toHaveBeenCalledTimes(1);
         expect(handleCliError).not.toHaveBeenCalled();
     });
