@@ -17,7 +17,7 @@ export const app = AxiSparkFactory.create({
     ]
 });
 
-app.use(RedisPlugin, RedisPluginOptionsFactory.create({ connections: [{ name: 'MAIN', url: 'redis://localhost:6379/3' }] }));
+app.use(RedisPlugin, RedisPluginOptionsFactory.create({ connections: [{ name: 'MAIN', url: 'redis://localhost:6379/4' }] }));
 
 // The HTTP rate limits are counted in the process, with the default in-memory store.
 app.use(

@@ -1,4 +1,3 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { HttpPlugin } from '@axisparkjs/http';
 import { OpenApiPlugin } from '@axisparkjs/openapi';
@@ -6,6 +5,7 @@ import { app as appExpress } from '@axisparkjs/samples/openapi-documents-this-pr
 import { app as appFasitfy } from '@axisparkjs/samples/openapi-documents-this-project/src/app-fastify';
 import { ExpressHttpAdapter } from '@axisparkjs/http-express';
 import { FastifyHttpAdapter } from '@axisparkjs/http-fastify';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe.each([
     { name: 'Express', app: appExpress },
@@ -14,7 +14,7 @@ describe.each([
     let axiSparkCore: AxiSparkCore;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({
+        axiSparkCore = E2eTestFactory.create({
             app
         });
         await axiSparkCore.init();
@@ -71,14 +71,14 @@ describe.each([
                     basePath: '/api',
                     adapter: name === 'Express' ? ExpressHttpAdapter : FastifyHttpAdapter,
                     plugin: HttpPlugin,
-                    port: 3000
+                    port: E2eTestFactory.port
                 })
             }
         ]);
     });
 
     it('should handle GET requests to /api/openapi.json', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.json', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -95,7 +95,7 @@ describe.each([
     });
 
     it('should handle GET requests to /api/openapi.json and have all the routes defined', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.json', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -111,7 +111,7 @@ describe.each([
     });
 
     it('should handle GET requests to /api/openapi.json and have defined all schemas', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.json', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -129,7 +129,7 @@ describe.each([
     });
 
     it('should handle GET requests to /api/openapi.yaml', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.yaml', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.yaml`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -140,7 +140,7 @@ describe.each([
     });
 
     it('should handle GET requests to /api/openapi.yaml and have all the routes defined', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.yaml', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.yaml`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -150,7 +150,7 @@ describe.each([
     });
 
     it('should handle GET requests to /api/openapi.yaml and have defined all schemas', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.yaml', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.yaml`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);

@@ -41,7 +41,7 @@
         "build": "tsc -b tsconfig.build.json",
         "prettier": "prettier --config ../../.prettierrc.json --ignore-path ../../.prettierignore '**/*.{ts,js,mjs,json,md,html,css,scss}' --check",
         "lint": "eslint --config ../../eslint.config.mjs .",
-        "test:unit": "export NODE_ENV=test && jest --config jest.config.ts",
+        "test:unit": "export NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules && jest --config jest.config.ts",
         "sonar": "sonar-scanner -Dsonar.projectKey=axisparkjs-core"
     },
     "engines": {

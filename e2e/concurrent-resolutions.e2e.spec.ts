@@ -1,13 +1,13 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { app } from '@axisparkjs/samples/concurrent-resolutions/src/app';
 import { RemoteConfig } from '@axisparkjs/samples/concurrent-resolutions/src/remote-config';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe('Concurrent Resolutions App', () => {
     let axiSparkCore: AxiSparkCore;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({
+        axiSparkCore = E2eTestFactory.create({
             app
         });
         await axiSparkCore.init();
@@ -20,10 +20,10 @@ describe('Concurrent Resolutions App', () => {
 
     it('should answer the requests sent at the same time while the asynchronous factory of a singleton is running', async () => {
         const responses = await Promise.all([
-            fetch('http://localhost:3000/api/greeting'),
-            fetch('http://localhost:3000/api/status'),
-            fetch('http://localhost:3000/api/greeting'),
-            fetch('http://localhost:3000/api/status')
+            fetch(`${E2eTestFactory.url}/api/greeting`),
+            fetch(`${E2eTestFactory.url}/api/status`),
+            fetch(`${E2eTestFactory.url}/api/greeting`),
+            fetch(`${E2eTestFactory.url}/api/status`)
         ]);
 
         expect(responses.map((response) => response.status)).toEqual([200, 200, 200, 200]);
@@ -35,7 +35,7 @@ describe('Concurrent Resolutions App', () => {
     });
 
     it('should create the singleton only once', async () => {
-        const response = await fetch('http://localhost:3000/api/greeting');
+        const response = await fetch(`${E2eTestFactory.url}/api/greeting`);
 
         expect(await response.json()).toEqual({ greeting: 'Hello from the remote configuration', instance: 1 });
         expect(RemoteConfig.created).toBe(1);

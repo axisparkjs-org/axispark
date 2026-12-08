@@ -8,12 +8,16 @@ const execFileAsync = promisify(execFile);
 
 const ROOT = path.resolve(__dirname, '..');
 const CLI_PATH = path.join(ROOT, 'packages/cli/lib/index.js');
+const START_TIMEOUT = 20_000;
+
+// Jest sets FORCE_COLOR in its workers, and it changes the format of the output of the compiler.
+const { FORCE_COLOR: _forceColor, ...ENV } = process.env;
 
 describe('build command - CLI', () => {
     let project: string;
     let manifestPath: string;
 
-    const build = (...args: string[]) => execFileAsync(process.execPath, [CLI_PATH, 'build', ...args], { cwd: project });
+    const build = (...args: string[]) => execFileAsync(process.execPath, [CLI_PATH, 'build', ...args], { cwd: project, env: ENV });
 
     beforeEach(async () => {
         // The sample is copied with the packages of the repository, so it runs their compiled code as an installed application.
@@ -57,11 +61,15 @@ describe('build command - CLI', () => {
     }, 60_000);
 });
 
-/** Starts the built application and returns its output once it is running, or when it exits. */
+/** Starts the built application and returns its output once it is running, or when it exits. It is killed when it does not start in time. */
 function start(project: string, env: NodeJS.ProcessEnv = {}): Promise<string> {
     return new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, ['dist/index.bootstrap.js'], { cwd: project, env: { ...process.env, ...env } });
+        const child = spawn(process.execPath, ['dist/index.bootstrap.js'], { cwd: project, env: { ...ENV, ...env } });
         let output = '';
+        const timeout = setTimeout(() => {
+            child.kill('SIGKILL');
+            reject(new Error(`The application did not start in ${START_TIMEOUT} ms. Output:\n${output}`));
+        }, START_TIMEOUT);
         const onData = (chunk: Buffer) => {
             output += chunk.toString();
             if (output.includes('App running')) child.kill();
@@ -69,6 +77,9 @@ function start(project: string, env: NodeJS.ProcessEnv = {}): Promise<string> {
         child.stdout.on('data', onData);
         child.stderr.on('data', onData);
         child.on('error', reject);
-        child.on('close', () => resolve(output));
+        child.on('close', () => {
+            clearTimeout(timeout);
+            resolve(output);
+        });
     });
 }

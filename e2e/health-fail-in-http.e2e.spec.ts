@@ -1,4 +1,3 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { HttpPlugin } from '@axisparkjs/http';
 import { BadPlugin } from '@axisparkjs/samples/health-fail-in-http/src/plugin';
@@ -6,6 +5,7 @@ import { app as appExpress } from '@axisparkjs/samples/health-fail-in-http/src/a
 import { app as appFasitfy } from '@axisparkjs/samples/health-fail-in-http/src/app-fastify';
 import { ExpressHttpAdapter } from '@axisparkjs/http-express';
 import { FastifyHttpAdapter } from '@axisparkjs/http-fastify';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe.each([
     { name: 'Express', app: appExpress },
@@ -14,7 +14,7 @@ describe.each([
     let axiSparkCore: AxiSparkCore;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({
+        axiSparkCore = E2eTestFactory.create({
             app
         });
         await axiSparkCore.init();
@@ -40,14 +40,14 @@ describe.each([
                     adapter: name === 'Express' ? ExpressHttpAdapter : FastifyHttpAdapter,
                     healthChecks: true,
                     plugin: HttpPlugin,
-                    port: 3000
+                    port: E2eTestFactory.port
                 })
             }
         ]);
     });
 
     it('should fail GET requests to /health', async () => {
-        const response = await fetch('http://localhost:3000/api/health', {
+        const response = await fetch(`${E2eTestFactory.url}/api/health`, {
             method: 'GET'
         });
         expect(response.status).toBe(503);
@@ -83,7 +83,7 @@ describe.each([
     });
 
     it('should handle GET requests to /health/liveness', async () => {
-        const response = await fetch('http://localhost:3000/api/health/liveness', {
+        const response = await fetch(`${E2eTestFactory.url}/api/health/liveness`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -97,7 +97,7 @@ describe.each([
     });
 
     it('should fail GET requests to /health/readiness', async () => {
-        const response = await fetch('http://localhost:3000/api/health/readiness', {
+        const response = await fetch(`${E2eTestFactory.url}/api/health/readiness`, {
             method: 'GET'
         });
         expect(response.status).toBe(503);

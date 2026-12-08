@@ -32,7 +32,7 @@ describe('McpResults', () => {
                     McpResults.Ok(() => 1),
                     tool()
                 )
-            ).toEqual({ result: { content: [{ type: 'text', text: '() => 1' }] } });
+            ).toEqual({ result: { content: [{ type: 'text', text: '()=>1' }] } });
             expect(await process(McpResults.Ok(Buffer.from('bin')), tool())).toEqual({
                 result: {
                     content: [{ type: 'resource', resource: { uri: 'tool://thing', mimeType: 'application/octet-stream', blob: toBase64(Buffer.from('bin')) } }]

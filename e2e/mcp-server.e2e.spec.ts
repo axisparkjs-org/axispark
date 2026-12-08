@@ -1,4 +1,3 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { McpPlugin } from '@axisparkjs/mcp';
 import { app as appStandalone } from '@axisparkjs/samples/mcp-server/src/app-standalone';
@@ -7,19 +6,20 @@ import { app as appFastify } from '@axisparkjs/samples/mcp-server/src/app-fastif
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import path from 'node:path';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 const textOf = (result: { content?: unknown }) => (result.content as { type: string; text: string }[])[0].text;
 
 describe.each([
-    { name: 'standalone', app: appStandalone, url: 'http://localhost:3000/mcp' },
-    { name: 'Express', app: appExpress, url: 'http://localhost:3000/api/mcp' },
-    { name: 'Fastify', app: appFastify, url: 'http://localhost:3000/api/mcp' }
+    { name: 'standalone', app: appStandalone, url: `${E2eTestFactory.url}/mcp` },
+    { name: 'Express', app: appExpress, url: `${E2eTestFactory.url}/api/mcp` },
+    { name: 'Fastify', app: appFastify, url: `${E2eTestFactory.url}/api/mcp` }
 ])('MCP Server App ($name)', ({ app, url }) => {
     let axiSparkCore: AxiSparkCore;
     let client: Client;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({ app });
+        axiSparkCore = E2eTestFactory.create({ app });
         await axiSparkCore.init();
         await axiSparkCore.run();
 
@@ -161,13 +161,13 @@ describe('MCP Server App (Express routes)', () => {
     let axiSparkCore: AxiSparkCore;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({ app: appExpress });
+        axiSparkCore = E2eTestFactory.create({ app: appExpress });
         await axiSparkCore.init();
         await axiSparkCore.run();
     });
 
     it('should keep serving the other routes of the HTTP plugin', async () => {
-        const response = await fetch('http://localhost:3000/api/unknown');
+        const response = await fetch(`${E2eTestFactory.url}/api/unknown`);
 
         expect(response.status).toBe(404);
     });

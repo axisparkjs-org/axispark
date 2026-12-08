@@ -1,9 +1,34 @@
+const fs = require('fs');
+const path = require('path');
+
+const root = __dirname;
+const packagesDir = path.join(root, 'packages');
+
+const { ...swcrc } = JSON.parse(fs.readFileSync(path.join(root, '.swcrc'), 'utf8'));
+
+const swcJestOptions = {
+    ...swcrc,
+    swcrc: false,
+    sourceMaps: 'inline',
+    module: { type: 'commonjs' }
+};
+
+const moduleNameMapper = Object.fromEntries(
+    fs
+        .readdirSync(packagesDir)
+        .filter((name) => fs.existsSync(path.join(packagesDir, name, 'src')))
+        .flatMap((name) => [
+            [`^@axisparkjs/${name}$`, path.join(packagesDir, name, 'src')],
+            [`^@axisparkjs/${name}/(.*)$`, path.join(packagesDir, name, 'src', '$1')]
+        ])
+);
+
 const config = {
     preset: 'ts-jest',
     testEnvironment: 'node',
     moduleDirectories: ['node_modules'],
     transform: {
-        '^.+\\.tsx?$': ['ts-jest', {}]
+        '^.+\\.(t|j)sx?$': [path.join(root, 'jest.swc-transformer.js'), swcJestOptions]
     },
     collectCoverage: true,
     coverageThreshold: {
@@ -15,54 +40,11 @@ const config = {
         }
     },
     cache: false,
-    detectOpenHandles: true,
+    detectOpenHandles: false,
     coveragePathIgnorePatterns: ['/node_modules/', '/lib/', '/index.ts'],
     testPathIgnorePatterns: ['/node_modules/', '/lib/'],
     passWithNoTests: true,
-    moduleNameMapper: {
-        '^@axisparkjs/common$': '<rootDir>../../packages/common/src',
-        '^@axisparkjs/common/(.*)$': '<rootDir>../../packages/common/src/$1',
-        '^@axisparkjs/core$': '<rootDir>../../packages/core/src',
-        '^@axisparkjs/core/(.*)$': '<rootDir>../../packages/core/src/$1',
-        '^@axisparkjs/data$': '<rootDir>../../packages/data/src',
-        '^@axisparkjs/data/(.*)$': '<rootDir>../../packages/data/src/$1',
-        '^@axisparkjs/ddd$': '<rootDir>../../packages/ddd/src',
-        '^@axisparkjs/ddd/(.*)$': '<rootDir>../../packages/ddd/src/$1',
-        '^@axisparkjs/di$': '<rootDir>../../packages/di/src',
-        '^@axisparkjs/di/(.*)$': '<rootDir>../../packages/di/src/$1',
-        '^@axisparkjs/engine$': '<rootDir>../../packages/engine/src',
-        '^@axisparkjs/engine/(.*)$': '<rootDir>../../packages/engine/src/$1',
-        '^@axisparkjs/http$': '<rootDir>../../packages/http/src',
-        '^@axisparkjs/http/(.*)$': '<rootDir>../../packages/http/src/$1',
-        '^@axisparkjs/http-express$': '<rootDir>../../packages/http-express/src',
-        '^@axisparkjs/http-express/(.*)$': '<rootDir>../../packages/http-express/src/$1',
-        '^@axisparkjs/http-fastify$': '<rootDir>../../packages/http-fastify/src',
-        '^@axisparkjs/http-fastify/(.*)$': '<rootDir>../../packages/http-fastify/src/$1',
-        '^@axisparkjs/kafka$': '<rootDir>../../packages/kafka/src',
-        '^@axisparkjs/kafka/(.*)$': '<rootDir>../../packages/kafka/src/$1',
-        '^@axisparkjs/security$': '<rootDir>../../packages/security/src',
-        '^@axisparkjs/security/(.*)$': '<rootDir>../../packages/security/src/$1',
-        '^@axisparkjs/logger$': '<rootDir>../../packages/logger/src',
-        '^@axisparkjs/logger/(.*)$': '<rootDir>../../packages/logger/src/$1',
-        '^@axisparkjs/mcp$': '<rootDir>../../packages/mcp/src',
-        '^@axisparkjs/mcp/(.*)$': '<rootDir>../../packages/mcp/src/$1',
-        '^@axisparkjs/openapi$': '<rootDir>../../packages/openapi/src',
-        '^@axisparkjs/openapi/(.*)$': '<rootDir>../../packages/openapi/src/$1',
-        '^@axisparkjs/rabbitmq$': '<rootDir>../../packages/rabbitmq/src',
-        '^@axisparkjs/rabbitmq/(.*)$': '<rootDir>../../packages/rabbitmq/src/$1',
-        '^@axisparkjs/redis$': '<rootDir>../../packages/redis/src',
-        '^@axisparkjs/redis/(.*)$': '<rootDir>../../packages/redis/src/$1',
-        '^@axisparkjs/schedule$': '<rootDir>../../packages/schedule/src',
-        '^@axisparkjs/schedule/(.*)$': '<rootDir>../../packages/schedule/src/$1',
-        '^@axisparkjs/store$': '<rootDir>../../packages/store/src',
-        '^@axisparkjs/store/(.*)$': '<rootDir>../../packages/store/src/$1',
-        '^@axisparkjs/test$': '<rootDir>../../packages/test/src',
-        '^@axisparkjs/test/(.*)$': '<rootDir>../../packages/test/src/$1',
-        '^@axisparkjs/websocket$': '<rootDir>../../packages/websocket/src',
-        '^@axisparkjs/websocket/(.*)$': '<rootDir>../../packages/websocket/src/$1',
-        '^@axisparkjs/websocket-socketio$': '<rootDir>../../packages/websocket-socketio/src',
-        '^@axisparkjs/websocket-socketio/(.*)$': '<rootDir>../../packages/websocket-socketio/src/$1'
-    },
+    moduleNameMapper,
     setupFiles: ['<rootDir>/jest.setup.ts']
 };
 

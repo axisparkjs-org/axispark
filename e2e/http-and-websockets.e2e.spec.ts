@@ -1,9 +1,9 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { HttpPlugin } from '@axisparkjs/http';
 import { WebSocketPlugin } from '@axisparkjs/websocket';
 import { app } from '@axisparkjs/samples/http-and-websockets/src/app';
 import { io, Socket } from 'socket.io-client';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe('HTTP and WebSockets App', () => {
     let axiSparkCore: AxiSparkCore;
@@ -12,7 +12,7 @@ describe('HTTP and WebSockets App', () => {
     const emit = (event: string, data?: unknown) => new Promise<any>((resolve) => socket.emit(event, data, (response: unknown) => resolve(response)));
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({
+        axiSparkCore = E2eTestFactory.create({
             app
         });
         await axiSparkCore.init();
@@ -20,7 +20,7 @@ describe('HTTP and WebSockets App', () => {
     });
 
     beforeEach(() => {
-        socket = io('http://localhost:3000', {
+        socket = io(E2eTestFactory.url, {
             path: '/websocket'
         });
     });
@@ -35,25 +35,25 @@ describe('HTTP and WebSockets App', () => {
     });
 
     it('should answer a successful HTTP request', async () => {
-        const response = await fetch('http://localhost:3000/api/users/1');
+        const response = await fetch(`${E2eTestFactory.url}/api/users/1`);
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ id: '1', name: 'Ada' });
     });
 
     it('should answer an HttpError with its status and body', async () => {
-        const response = await fetch('http://localhost:3000/api/users/2');
+        const response = await fetch(`${E2eTestFactory.url}/api/users/2`);
         expect(response.status).toBe(404);
         expect(await response.json()).toEqual(expect.objectContaining({ error: 'User 2 not found', status: 404 }));
     });
 
     it('should answer an unexpected HTTP error with a 500 status and body', async () => {
-        const response = await fetch('http://localhost:3000/api/users/fail/unexpected');
+        const response = await fetch(`${E2eTestFactory.url}/api/users/fail/unexpected`);
         expect(response.status).toBe(500);
         expect(await response.json()).toEqual(expect.objectContaining({ error: 'Unexpected failure', status: 500 }));
     });
 
     it('should answer a request to an unknown route with a 404 status', async () => {
-        const response = await fetch('http://localhost:3000/api/unknown');
+        const response = await fetch(`${E2eTestFactory.url}/api/unknown`);
         expect(response.status).toBe(404);
     });
 

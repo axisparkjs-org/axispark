@@ -1,10 +1,10 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { HttpPlugin } from '@axisparkjs/http';
 import { app as appExpress } from '@axisparkjs/samples/versioning-with-headers/src/app-express';
 import { app as appFasitfy } from '@axisparkjs/samples/versioning-with-headers/src/app-fastify';
 import { ExpressHttpAdapter } from '@axisparkjs/http-express';
 import { FastifyHttpAdapter } from '@axisparkjs/http-fastify';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe.each([
     { name: 'Express', app: appExpress },
@@ -13,7 +13,7 @@ describe.each([
     let axiSparkCore: AxiSparkCore;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({
+        axiSparkCore = E2eTestFactory.create({
             app
         });
         await axiSparkCore.init();
@@ -34,14 +34,14 @@ describe.each([
                     basePath: '/api',
                     adapter: name === 'Express' ? ExpressHttpAdapter : FastifyHttpAdapter,
                     plugin: HttpPlugin,
-                    port: 3000
+                    port: E2eTestFactory.port
                 })
             }
         ]);
     });
 
     it('should handle GET requests to /versions with v1', async () => {
-        const response = await fetch('http://localhost:3000/api/versions', {
+        const response = await fetch(`${E2eTestFactory.url}/api/versions`, {
             method: 'GET',
             headers: { 'X-API-Version': '1' }
         });
@@ -50,7 +50,7 @@ describe.each([
     });
 
     it('should handle GET requests to /versions with v2', async () => {
-        const response = await fetch('http://localhost:3000/api/versions', {
+        const response = await fetch(`${E2eTestFactory.url}/api/versions`, {
             method: 'GET',
             headers: { 'X-API-Version': '2' }
         });
@@ -59,7 +59,7 @@ describe.each([
     });
 
     it('should handle GET requests to /versions with v3', async () => {
-        const response = await fetch('http://localhost:3000/api/versions', {
+        const response = await fetch(`${E2eTestFactory.url}/api/versions`, {
             method: 'GET',
             headers: { 'X-API-Version': '3' }
         });
@@ -68,7 +68,7 @@ describe.each([
     });
 
     it('should handle GET requests to /versions with v324', async () => {
-        const response = await fetch('http://localhost:3000/api/versions', {
+        const response = await fetch(`${E2eTestFactory.url}/api/versions`, {
             method: 'GET',
             headers: { 'X-API-Version': '324' }
         });
@@ -77,7 +77,7 @@ describe.each([
     });
 
     it('should handle GET requests to /versions/especial with v2', async () => {
-        const response = await fetch('http://localhost:3000/api/versions/especial', {
+        const response = await fetch(`${E2eTestFactory.url}/api/versions/especial`, {
             method: 'GET',
             headers: { 'X-API-Version': '2' }
         });
@@ -86,7 +86,7 @@ describe.each([
     });
 
     it('should handle GET requests to /versions/especial with v3', async () => {
-        const response = await fetch('http://localhost:3000/api/versions/especial', {
+        const response = await fetch(`${E2eTestFactory.url}/api/versions/especial`, {
             method: 'GET',
             headers: { 'X-API-Version': '3' }
         });
@@ -95,7 +95,7 @@ describe.each([
     });
 
     it('should fail GET requests to /versions/especial with v4', async () => {
-        const response = await fetch('http://localhost:3000/api/versions/especial', {
+        const response = await fetch(`${E2eTestFactory.url}/api/versions/especial`, {
             method: 'GET',
             headers: { 'X-API-Version': '4' }
         });

@@ -57,6 +57,10 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
 
+      - name: Start services for e2e tests
+        if: steps.changes.outputs.e2e == 'true'
+        run: npm run test:docker:up
+
       - name: Install dependencies
         run: npm ci
 
@@ -80,9 +84,9 @@ jobs:
         if: steps.changes.outputs.full == 'false'
         run: npm run build -- --filter=@axisparkjs/cli
 
-      - name: Start services for e2e tests
+      - name: Wait for services for e2e tests
         if: steps.changes.outputs.e2e == 'true'
-        run: npm run test:docker:up
+        run: npm run test:docker:up:wait
 
       - name: Run e2e tests
         if: steps.changes.outputs.e2e == 'true'
