@@ -8,6 +8,7 @@ import type { ExecutionTransport } from '../execution/execution-transport';
 import { ResultDefinition } from '../result';
 import { CacheDefinition } from './cache-definition';
 import { CacheResolver } from './cache-resolver';
+import { CacheInstrumentation, CacheOutcome } from './cache-instrumentation';
 
 /** The value kept in the store, wrapped so a cached `null` or `false` is not confused with a missing entry. */
 interface CacheEntry {
@@ -41,6 +42,7 @@ export class CacheProcessor implements Processable {
     private static readonly lastWarnings = new Map<ExecutionTransport, number>();
     private static readonly generations = new WeakMap<CacheStore, Map<string, { generation: number; expiresAt: number }>>();
     private static generationTtl = 1_000;
+    private static instrumentation?: CacheInstrumentation;
 
     private readonly logger: Logger;
     private readonly pending = new Map<string, Promise<CacheEntry | undefined>>();
@@ -66,6 +68,14 @@ export class CacheProcessor implements Processable {
     }
 
     /**
+     * Registers the hook that observes the requests of the cached handlers of every transport, such as the one of the `TelemetryPlugin`.
+     * Only one hook is registered: a new one replaces the previous one. Passing undefined removes it.
+     */
+    public static registerInstrumentation(instrumentation?: CacheInstrumentation): void {
+        this.instrumentation = instrumentation;
+    }
+
+    /**
      * Sets how long, in milliseconds, the generation of a handler read from a store is kept in memory before it is read again. It is
      * the longest time that another process that shares the store keeps reading the entries evicted by `evict()` without a key. `0`
      * reads the generation from the store on every request. The default is `1000`.
@@ -78,6 +88,7 @@ export class CacheProcessor implements Processable {
     /**
      * Returns the cached result of the request of the context or, when there is none, invokes the handler and caches its result.
      * Only plain results are cached: `undefined`, the `ResultDefinition` instances (such as files, streams or redirects) and the errors are not.
+     * Each request whose key is resolved is reported to the `CacheInstrumentation`, if any, as a `hit` or a `miss`.
      * @param definition The cache of the handler, or `undefined` when it is not cached.
      * @param context The execution context of the request.
      * @param invoke Invokes the handler and returns its result.
@@ -98,8 +109,12 @@ export class CacheProcessor implements Processable {
         try {
             key = await this.getKey(store, context.transport, handler, requestKey);
             const entry = await store.get<CacheEntry>(key);
-            if (CacheProcessor.isEntry(entry)) return entry.value;
+            if (CacheProcessor.isEntry(entry)) {
+                CacheProcessor.report(context, 'hit');
+                return entry.value;
+            }
         } catch (error) {
+            CacheProcessor.report(context, 'miss');
             await this.warn(context.transport, error);
             return await invoke();
         }
@@ -107,8 +122,11 @@ export class CacheProcessor implements Processable {
         const pending = this.pending.get(key);
         if (pending) {
             const shared = await pending;
+            CacheProcessor.report(context, shared ? 'hit' : 'miss');
             return shared ? shared.value : await invoke();
         }
+
+        CacheProcessor.report(context, 'miss');
 
         let result: unknown;
         let share!: (entry: CacheEntry | undefined) => void;
@@ -182,6 +200,10 @@ export class CacheProcessor implements Processable {
         await this.logger.warn(
             `The ${transport} cache store failed, so the handlers run without cache: ${error instanceof Error ? error.message : String(error)}`
         );
+    }
+
+    private static report(context: ExecutionContext, outcome: CacheOutcome): void {
+        this.instrumentation?.request(context, outcome);
     }
 
     private static async getGeneration(store: CacheStore, handler: string): Promise<number> {
