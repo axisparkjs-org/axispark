@@ -187,6 +187,60 @@ describe('Logger', () => {
         });
     });
 
+    describe('registerEnricher', () => {
+        afterEach(() => {
+            Logger.registerEnricher(undefined);
+        });
+
+        it('should add the metadata of the enricher to every entry', async () => {
+            Logger.registerEnricher(() => ({ trace_id: 'trace', span_id: 'span' }));
+
+            await logger.info('message');
+
+            expect(transport1.write).toHaveBeenCalledWith(expect.objectContaining({ metadata: { trace_id: 'trace', span_id: 'span' } }));
+        });
+
+        it('should run the enricher when the entry is built, before the transports write it', async () => {
+            let current = 'first';
+            Logger.registerEnricher(() => ({ trace_id: current }));
+
+            const writing = logger.info('message');
+            current = 'second';
+            await writing;
+
+            expect(transport1.write).toHaveBeenCalledWith(expect.objectContaining({ metadata: { trace_id: 'first' } }));
+        });
+
+        it('should never override the metadata of the logger or of the call', async () => {
+            Logger.registerEnricher(() => ({ trace_id: 'enricher', span_id: 'enricher', other: 'enricher' }));
+
+            await logger.child('scope', { span_id: 'child' }).info('message', { trace_id: 'call' });
+
+            expect(transport1.write).toHaveBeenCalledWith(expect.objectContaining({ metadata: { trace_id: 'call', span_id: 'child', other: 'enricher' } }));
+        });
+
+        it('should keep the metadata of the entry when the enricher returns undefined or fails', async () => {
+            Logger.registerEnricher(() => undefined);
+            await logger.info('first', { id: 1 });
+            Logger.registerEnricher(() => {
+                throw new Error('enricher');
+            });
+            await logger.info('second', { id: 2 });
+
+            expect(transport1.write).toHaveBeenNthCalledWith(1, expect.objectContaining({ metadata: { id: 1 } }));
+            expect(transport1.write).toHaveBeenNthCalledWith(2, expect.objectContaining({ metadata: { id: 2 } }));
+        });
+
+        it('should stop enriching the entries when it is removed', async () => {
+            Logger.registerEnricher(() => ({ trace_id: 'trace' }));
+            Logger.registerEnricher(undefined);
+
+            await logger.info('message');
+
+            expect(transport1.write).toHaveBeenCalledWith(expect.objectContaining({ metadata: undefined }));
+        });
+    });
+
     describe('child', () => {
         it('should create a child logger with one scope', async () => {
             const child = logger.child('service');

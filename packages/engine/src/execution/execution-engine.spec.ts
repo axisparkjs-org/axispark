@@ -214,7 +214,7 @@ describe('ExecutionEngine', () => {
             planGenerator.plan.mockResolvedValue(plan as any);
             handlerInvoker.invoke.mockRejectedValue(error);
 
-            await expect(engine.execute(context)).resolves.toBeUndefined();
+            await expect(engine.execute(context)).resolves.toEqual({ outcome: 'error', error, cacheHit: false });
 
             expect(context.error).toBe(error);
             expect(resultProcessor.process).toHaveBeenCalledWith(undefined, context);
@@ -981,6 +981,161 @@ describe('ExecutionEngine', () => {
             await engine.execute(context);
 
             expect(resultProcessor.process).toHaveBeenCalledWith('error response', context);
+        });
+    });
+
+    describe('result', () => {
+        const plan = (overrides: Record<string, unknown> = {}) => ({ before: [], handler: {}, catch: [], after: [], ...overrides }) as any;
+
+        it('should resolve with success when the handler returns a result', async () => {
+            planGenerator.plan.mockResolvedValue(plan());
+            handlerInvoker.invoke.mockResolvedValue('result');
+
+            await expect(engine.execute(context)).resolves.toEqual({ outcome: 'success', error: undefined, cacheHit: false });
+        });
+
+        it('should resolve with error when a catch step handled the error', async () => {
+            const error = new Error('failed');
+            planGenerator.plan.mockResolvedValue(plan({ catch: [{ acceptedErrors: [Error] }] }));
+            handlerInvoker.invoke.mockRejectedValueOnce(error).mockResolvedValueOnce('handled');
+
+            await expect(engine.execute(context)).resolves.toEqual({ outcome: 'error', error, cacheHit: false });
+            expect(resultProcessor.process).toHaveBeenCalledWith('handled', context);
+        });
+
+        it('should resolve with timeout and the ExecutionTimeoutError when the timeout resolver answered', async () => {
+            planGenerator.plan.mockResolvedValue(plan({ timeout: new TimeoutDefinition(5) }));
+            handlerInvoker.invoke.mockImplementation(() => new Promise(() => undefined));
+
+            const result = await engine.execute(context);
+
+            expect(result.outcome).toBe('timeout');
+            expect(result.error).toBeInstanceOf(ExecutionTimeoutError);
+            expect(result.cacheHit).toBe(false);
+        });
+
+        it('should resolve with timeout and the error handled by the filters when there is no timeout resolver', async () => {
+            const timeoutError = new ExecutionTimeoutError(5, 'http');
+            planGenerator.plan.mockResolvedValue(plan({ timeout: new TimeoutDefinition(5), catch: [{ acceptedErrors: [Error] }] }));
+            timeoutProcessor.process.mockRejectedValue(timeoutError);
+            handlerInvoker.invoke.mockImplementationOnce(() => new Promise(() => undefined)).mockResolvedValueOnce('timeout response');
+
+            await expect(engine.execute(context)).resolves.toEqual({ outcome: 'timeout', error: timeoutError, cacheHit: false });
+        });
+
+        it('should resolve with aborted when the client disconnected and the handler failed because of the abort', async () => {
+            const transport = new AbortController();
+            context.signal = transport.signal;
+            planGenerator.plan.mockResolvedValue(plan());
+            handlerInvoker.invoke.mockImplementationOnce(async (_step, ctx) => {
+                transport.abort(new ClientDisconnectedError());
+                ctx.signal.throwIfAborted();
+            });
+
+            const result = await engine.execute(context);
+
+            expect(result.outcome).toBe('aborted');
+            expect(result.error).toBeInstanceOf(ClientDisconnectedError);
+        });
+
+        it('should report a cache hit when the cache processor answers without invoking the handler', async () => {
+            planGenerator.plan.mockResolvedValue(plan({ cache: new CacheDefinition(1_000) }));
+            cacheProcessor.process.mockResolvedValue('cached');
+
+            await expect(engine.execute(context)).resolves.toEqual({ outcome: 'success', error: undefined, cacheHit: true });
+        });
+
+        it('should not report a cache hit when the cache processor invokes the handler', async () => {
+            planGenerator.plan.mockResolvedValue(plan({ cache: new CacheDefinition(1_000) }));
+            handlerInvoker.invoke.mockResolvedValue('fresh');
+            cacheProcessor.process.mockImplementation(async (_definition, _context, invoke) => await invoke());
+
+            await expect(engine.execute(context)).resolves.toEqual({ outcome: 'success', error: undefined, cacheHit: false });
+        });
+
+        it('should not report a cache hit when a before step fails before the cache', async () => {
+            const error = new Error('Forbidden');
+            planGenerator.plan.mockResolvedValue(plan({ before: [{}], cache: new CacheDefinition(1_000) }));
+            handlerInvoker.invoke.mockRejectedValue(error);
+
+            await expect(engine.execute(context)).resolves.toEqual({ outcome: 'error', error, cacheHit: false });
+        });
+    });
+
+    describe('instrumentation', () => {
+        const plan = (overrides: Record<string, unknown> = {}) => ({ before: [], handler: {}, catch: [], after: [], ...overrides }) as any;
+
+        afterEach(() => {
+            ExecutionEngine.registerInstrumentation(undefined);
+        });
+
+        it('should run the execution through the registered instrumentation and give it the result', async () => {
+            const events: string[] = [];
+            const results: unknown[] = [];
+            ExecutionEngine.registerInstrumentation({
+                wrap: async (ctx, next) => {
+                    events.push(`start ${String(ctx.propertyKey)}`);
+                    results.push(await next());
+                    events.push('end');
+                }
+            });
+            planGenerator.plan.mockResolvedValue(plan());
+            handlerInvoker.invoke.mockImplementation(async () => {
+                events.push('handler');
+                return 'result';
+            });
+
+            const result = await engine.execute(context);
+
+            expect(events).toEqual(['start execute', 'handler', 'end']);
+            expect(results).toEqual([result]);
+            expect(result).toEqual({ outcome: 'success', error: undefined, cacheHit: false });
+        });
+
+        it('should give the instrumentation the signal of the execution', async () => {
+            let signal: AbortSignal | undefined;
+            ExecutionEngine.registerInstrumentation({
+                wrap: async (ctx, next) => {
+                    signal = ctx.signal;
+                    await next();
+                }
+            });
+            planGenerator.plan.mockResolvedValue(plan());
+
+            await engine.execute(context);
+
+            expect(signal).toBe(context.signal);
+        });
+
+        it('should reject next and the execution when the execution fails outside the handler', async () => {
+            const error = new Error('send failed');
+            let received: unknown;
+            ExecutionEngine.registerInstrumentation({
+                wrap: async (_ctx, next) => {
+                    await next().catch((reason) => {
+                        received = reason;
+                    });
+                }
+            });
+            planGenerator.plan.mockResolvedValue(plan());
+            resultProcessor.process.mockRejectedValue(error);
+
+            await expect(engine.execute(context)).rejects.toBe(error);
+            expect(received).toBe(error);
+        });
+
+        it('should stop using the instrumentation when it is removed', async () => {
+            const wrap = jest.fn(async (_ctx, next) => {
+                await next();
+            });
+            ExecutionEngine.registerInstrumentation({ wrap });
+            ExecutionEngine.registerInstrumentation(undefined);
+            planGenerator.plan.mockResolvedValue(plan());
+
+            await engine.execute(context);
+
+            expect(wrap).not.toHaveBeenCalled();
+            expect(resultProcessor.process).toHaveBeenCalledTimes(1);
         });
     });
 });

@@ -1,4 +1,4 @@
-import { ExecutionTransport, ExecutionEngine } from '@axisparkjs/engine';
+import { ClientDisconnectedError, ExecutionTransport, ExecutionEngine, ExecutionResult } from '@axisparkjs/engine';
 import { HttpEngine } from './http-engine';
 import { HttpContext } from '../types';
 import { VersionDefinition, VersionMatcher, VersionProcessor } from '../version';
@@ -194,7 +194,10 @@ describe('HttpEngine', () => {
                 calls.push('match-version');
                 return route;
             });
-            executionEngine.execute.mockImplementation(async () => void calls.push('execute'));
+            executionEngine.execute.mockImplementation(async () => {
+                calls.push('execute');
+                return { outcome: 'success', cacheHit: false };
+            });
 
             await httpEngine.execute(createContext(), [route]);
 
@@ -289,6 +292,99 @@ describe('HttpEngine', () => {
 
             expect(hostMatcher.match).toHaveBeenCalledTimes(3);
             expect(versionMatcher.match).toHaveBeenCalledTimes(3);
+        });
+    });
+
+    describe('instrumentation', () => {
+        const route = createRoute(UsersController, 'list');
+
+        beforeEach(() => {
+            hostMatcher.match.mockReturnValue([route]);
+            versionMatcher.match.mockReturnValue(route);
+        });
+
+        afterEach(() => {
+            HttpEngine.registerInstrumentation(undefined);
+        });
+
+        it('should set the chosen route in the context', async () => {
+            const context = createContext();
+
+            await httpEngine.execute(context, [route]);
+
+            expect((context as HttpContext).route).toBe(route);
+        });
+
+        it('should run the whole request through the instrumentation, before the matching, with the result of the execution', async () => {
+            const result: ExecutionResult = { outcome: 'success', cacheHit: true };
+            executionEngine.execute.mockResolvedValue(result);
+            const calls: string[] = [];
+            hostProcessor.process.mockImplementation(() => void calls.push('process-host'));
+            let received: ExecutionResult | undefined;
+            let routeBefore: unknown = 'unset';
+            HttpEngine.registerInstrumentation({
+                wrap: async (ctx, next) => {
+                    routeBefore = ctx.route;
+                    calls.push('wrap');
+                    received = await next();
+                    calls.push(`end ${String(ctx.route?.propertyKey)}`);
+                }
+            });
+
+            await httpEngine.execute(createContext(), [route, createRoute(AdminController, 'list')]);
+
+            expect(calls).toEqual(['wrap', 'process-host', 'end list']);
+            expect(routeBefore).toBeUndefined();
+            expect(received).toBe(result);
+        });
+
+        it('should resolve next with an error result when sending the response fails', async () => {
+            const error = new Error('stream failed');
+            executionEngine.execute.mockRejectedValue(error);
+            let received: ExecutionResult | undefined;
+            HttpEngine.registerInstrumentation({
+                wrap: async (_ctx, next) => {
+                    received = await next();
+                }
+            });
+
+            await expect(httpEngine.execute(createContext(), [route])).resolves.toBeUndefined();
+
+            expect(received).toEqual({ outcome: 'error', error, cacheHit: false });
+        });
+
+        it('should resolve next with an aborted result when the client disconnected while the response was sent', async () => {
+            const error = new Error('premature close');
+            executionEngine.execute.mockImplementation(async (ctx) => {
+                const controller = new AbortController();
+                controller.abort(new ClientDisconnectedError());
+                ctx.signal = controller.signal;
+                throw error;
+            });
+            let received: ExecutionResult | undefined;
+            HttpEngine.registerInstrumentation({
+                wrap: async (_ctx, next) => {
+                    received = await next();
+                }
+            });
+
+            await httpEngine.execute(createContext(), [route]);
+
+            expect(received).toEqual({ outcome: 'aborted', error, cacheHit: false });
+        });
+
+        it('should throw the errors that happen before the execution, also when the instrumentation does not propagate them', async () => {
+            const error = new Error('host failed');
+            hostProcessor.process.mockImplementation(() => {
+                throw error;
+            });
+            HttpEngine.registerInstrumentation({
+                wrap: async (_ctx, next) => {
+                    await next().catch(() => undefined);
+                }
+            });
+
+            await expect(httpEngine.execute(createContext(), [route, createRoute(AdminController, 'list')])).rejects.toBe(error);
         });
     });
 });

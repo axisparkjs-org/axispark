@@ -1,5 +1,6 @@
 import { Injectable } from '@axisparkjs/di';
 import { LogData, LogMetadata } from './log-data';
+import { LogEnricher } from './log-enricher';
 import { LogEntry } from './log-entry';
 import { LogLevel } from './log-level';
 import { LogTransport } from './log-transport';
@@ -40,6 +41,8 @@ function reportTransportError(transport: LogTransport, error: Error, entry: LogE
 
 @Injectable()
 export class Logger {
+    private static enricher?: LogEnricher;
+
     /* The lowest minimum level of the transports, computed again when transports are added to or removed from the array. */
     private lowestLevel?: { transports: number; level: number };
 
@@ -54,6 +57,16 @@ export class Logger {
         private readonly scopes: string[] = [],
         private readonly metadata?: LogMetadata
     ) {}
+
+    /**
+     * Registers the function that adds metadata to every entry of every logger, such as the `trace_id` and `span_id` of the active trace
+     * added by the `TelemetryPlugin`. Only one enricher is registered: a new one replaces the previous one. Passing undefined removes it.
+     * Its values never override the metadata of the logger or of the call, and a failing enricher never breaks the code that logs.
+     * @param enricher The enricher, or undefined to remove it.
+     */
+    public static registerEnricher(enricher?: LogEnricher): void {
+        this.enricher = enricher;
+    }
 
     /**
      * Logs an info message.
@@ -152,7 +165,7 @@ export class Logger {
             message: data.message,
             scopes: this.scopes,
             error: data.error,
-            metadata: this.mergeMetadata(this.metadata, data.metadata)
+            metadata: this.mergeMetadata(Logger.enrich(), this.mergeMetadata(this.metadata, data.metadata))
         };
 
         const results = await Promise.allSettled(this.transports.map((transport) => transport.write(entry)));
@@ -167,6 +180,16 @@ export class Logger {
         });
 
         if (failure) throw failure;
+    }
+
+    private static enrich(): LogMetadata | undefined {
+        if (!this.enricher) return undefined;
+        try {
+            return this.enricher();
+        } catch {
+            // The metadata of the enricher is optional: the entry is written without it.
+            return undefined;
+        }
     }
 
     private mergeMetadata(bound?: LogMetadata, metadata?: LogMetadata): LogMetadata | undefined {
