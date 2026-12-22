@@ -24,7 +24,6 @@ const moduleNameMapper = Object.fromEntries(
 );
 
 const config = {
-    preset: 'ts-jest',
     testEnvironment: 'node',
     moduleDirectories: ['node_modules'],
     transform: {
