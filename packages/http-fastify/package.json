@@ -52,13 +52,13 @@
         "@axisparkjs/di": "1.6.1",
         "@axisparkjs/http": "1.6.1",
         "@axisparkjs/logger": "1.6.1",
-        "@fastify/compress": "^9.3.1",
-        "@fastify/cookie": "^11.1.5",
+        "@fastify/compress": "^9.4.2",
+        "@fastify/cookie": "^11.1.6",
         "@fastify/cors": "^11.4.3",
         "@fastify/formbody": "^9.0.2",
         "@fastify/multipart": "^10.1.10",
         "@fastify/session": "^11.2.2",
         "@fastify/static": "^11.0.0",
-        "fastify": "^5.12.9"
+        "fastify": "^5.12.10"
     }
 }
