@@ -402,6 +402,38 @@ describe('HealthEngine', () => {
         });
     });
 
+    describe('getLastResults', () => {
+        it('should be empty before the health is checked, without running the checks', () => {
+            const { engine } = createEngine([]);
+            const indicator = createIndicator(async () => ({ status: HealthStatus.Healthy }));
+            engine.register(indicator, { name: 'database' });
+
+            expect(engine.getLastResults()).toEqual([]);
+            expect(indicator.check).not.toHaveBeenCalled();
+        });
+
+        it('should return the last result of each check after the health is checked', async () => {
+            const { engine } = createEngine([]);
+            let status = HealthStatus.Healthy;
+            const indicator = createIndicator(async () => ({ status }));
+            engine.register(indicator, { name: 'database' });
+            engine.register(
+                createIndicator(async () => ({ status: HealthStatus.Unhealthy })),
+                { name: 'queue', critical: false }
+            );
+
+            await engine.checkAll();
+            status = HealthStatus.Unhealthy;
+            await engine.checkAll();
+
+            expect(engine.getLastResults()).toEqual([
+                expect.objectContaining({ component: 'database', status: HealthStatus.Unhealthy, details: expect.objectContaining({ critical: true }) }),
+                expect.objectContaining({ component: 'queue', status: HealthStatus.Unhealthy, details: expect.objectContaining({ critical: false }) })
+            ]);
+            expect(indicator.check).toHaveBeenCalledTimes(2);
+        });
+    });
+
     describe('checkApp', () => {
         it('should return the application health', async () => {
             const { engine } = createEngine([createPlugin('PluginA', PluginLifecycle.Started)]);

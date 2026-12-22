@@ -1,0 +1,71 @@
+{
+    "name": "@axisparkjs/telemetry",
+    "version": "1.6.1",
+    "description": "AxiSpark.js - The Ultimate Node.js Framework - @axisparkjs/telemetry",
+    "author": "Pablo Gálvez Ortuño",
+    "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/axisparkjs-org/axispark.git",
+        "directory": "packages/telemetry"
+    },
+    "homepage": "https://axisparkjs.com",
+    "bugs": "https://github.com/axisparkjs-org/axispark/issues",
+    "keywords": [
+        "axispark",
+        "nodejs",
+        "typescript",
+        "framework",
+        "opentelemetry",
+        "telemetry",
+        "metrics",
+        "tracing",
+        "observability"
+    ],
+    "main": "lib/index.js",
+    "types": "lib/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./lib/index.d.ts",
+            "default": "./lib/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "lib",
+        "package.json",
+        "PACKAGE.md",
+        "README.md",
+        "LICENSE"
+    ],
+    "scripts": {
+        "build": "tsc -b tsconfig.build.json",
+        "prettier": "prettier --config ../../.prettierrc.json --ignore-path ../../.prettierignore '**/*.{ts,js,mjs,json,md,html,css,scss}' --check",
+        "lint": "eslint --config ../../eslint.config.mjs .",
+        "test:unit": "export NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules && jest --config jest.config.ts",
+        "sonar": "sonar-scanner -Dsonar.projectKey=axisparkjs-telemetry"
+    },
+    "engines": {
+        "node": ">= 24"
+    },
+    "dependencies": {
+        "@axisparkjs/common": "1.6.1",
+        "@axisparkjs/core": "1.6.1",
+        "@axisparkjs/di": "1.6.1",
+        "@axisparkjs/engine": "1.6.1",
+        "@axisparkjs/http": "1.6.1",
+        "@axisparkjs/logger": "1.6.1",
+        "@axisparkjs/schedule": "1.6.1",
+        "@axisparkjs/store": "1.6.1"
+    },
+    "peerDependencies": {
+        "@opentelemetry/api": "^1.9.0"
+    },
+    "devDependencies": {
+        "@opentelemetry/api": "^1.10.0",
+        "@opentelemetry/context-async-hooks": "^3.2.0",
+        "@opentelemetry/core": "^3.2.0",
+        "@opentelemetry/sdk-metrics": "^3.2.0",
+        "@opentelemetry/sdk-trace": "^3.2.0"
+    }
+}
