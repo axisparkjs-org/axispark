@@ -21,6 +21,15 @@ jest.mock('@axisparkjs/common', () => ({
 }));
 
 jest.mock('./openapi-document-definition');
+jest.mock('./openapi-operation-generator', () => ({
+    OpenApiOperationGenerator: jest.fn().mockImplementation(() => ({
+        isExcluded: jest.fn().mockReturnValue(false),
+        describe: jest.fn((_route, operationId, summary) => ({ operationId, summary })),
+        generateParameters: jest.fn((_route, inferred) => inferred),
+        generateRequestBody: jest.fn((_route, inferred) => inferred),
+        generateExamples: jest.fn().mockReturnValue(undefined)
+    }))
+}));
 
 describe('OpenApiDocumentGenerator', () => {
     const options: OpenApiPluginOptions = {

@@ -2,3 +2,8 @@ export * from './openapi-response-metadata';
 export * from './openapi-schema-metadata';
 export * from './openapi-object-metadata';
 export * from './openapi-property-metadata';
+export * from './openapi-operation-metadata';
+export * from './openapi-tags-metadata';
+export * from './openapi-exclude-metadata';
+export * from './openapi-parameter-metadata';
+export * from './openapi-body-metadata';

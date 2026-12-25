@@ -60,4 +60,14 @@ export interface OpenApiPluginOptions extends PluginOptions {
      * If true, the OpenAPI plugin will expose the YAML document as a REST endpoint.
      */
     exposeYaml?: boolean;
+    /**
+     * If true, the operations without a summary of `@OpenApiOperation()` get a generated one: `<METHOD> <path> <Class>.<method>`. If false,
+     * they have no summary. Defaults to `true`.
+     */
+    defaultSummary?: boolean;
+    /**
+     * If true, the operations without `@OpenApiTags()` are tagged with the name of their controller without the `Controller` suffix.
+     * Defaults to `true`.
+     */
+    defaultTags?: boolean;
 }

@@ -8,6 +8,7 @@ import { OpenApiPropertyMetadata } from '../metadata/openapi-property-metadata';
 import { Inject, Injectable } from '@axisparkjs/di';
 import { OPENAPI_OPTIONS } from '../di';
 import { ParameterGenerator } from '@axisparkjs/engine';
+import { OpenApiOperationGenerator } from './openapi-operation-generator';
 
 /**
  * A generator for creating OpenAPI document definitions based on route definitions and metadata.
@@ -17,11 +18,14 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     private readonly schemasToGenerate = new Set<ClassType>();
     private readonly shcemasAlreadyGenerated = new Set<ClassType>();
     private routes: RouteDefinition[];
+    private readonly operationGenerator: OpenApiOperationGenerator;
 
     constructor(
         @Inject(OPENAPI_OPTIONS) private readonly options: OpenApiPluginOptions,
         private readonly parameterGenerator: ParameterGenerator
-    ) {}
+    ) {
+        this.operationGenerator = new OpenApiOperationGenerator(options);
+    }
 
     /**
      * Generates an OpenAPI document definition based on the provided route definitions.
@@ -103,15 +107,40 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
         return this.routes.reduce((acc, route) => {
             const { path, httpMethod, target, propertyKey } = route;
             const openApiPath = this.transformPathToOpenApiFormat(path);
+            if (this.isSpecialCaseRoute(route)) {
+                acc[openApiPath] = {
+                    ...acc[openApiPath],
+                    [httpMethod]: {
+                        operationId: this.generateOperationId(target, propertyKey),
+                        responses: this.generateSpecialCaseResponses(route),
+                        summary: `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`
+                    }
+                };
+                return acc;
+            }
+            if (this.operationGenerator.isExcluded(route)) return acc;
 
             if (!acc[openApiPath]) acc[openApiPath] = {};
 
+            const schemaFactory = (metadata: any) => this.generateOpenApiObjectFromMetadata(metadata);
+            const description = this.operationGenerator.describe(
+                route,
+                this.generateOperationId(target, propertyKey),
+                `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`
+            );
+            const responses = this.generateResponses(route);
+            const parameters = this.operationGenerator.generateParameters(route, this.generateParameters(route), schemaFactory);
+            const requestBody = this.operationGenerator.generateRequestBody(route, this.generateRequestBody(route), schemaFactory);
             acc[openApiPath][httpMethod] = {
-                operationId: this.generateOperationId(target, propertyKey),
-                responses: this.isSpecialCaseRoute(route) ? this.generateSpecialCaseResponses(route) : this.generateResponses(route),
-                parameters: this.generateParameters(route),
-                requestBody: this.generateRequestBody(route),
-                summary: `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`
+                operationId: description.operationId,
+                responses,
+                parameters,
+                requestBody,
+                summary: description.summary,
+                description: description.description,
+                deprecated: description.deprecated,
+                externalDocs: description.externalDocs,
+                tags: description.tags
             };
 
             return acc;
@@ -160,7 +189,7 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     }
 
     private isPrimitiveType(type: any): boolean {
-        return type === 'string' || type === 'number' || type === 'boolean' || type === 'array';
+        return type === 'string' || type === 'number' || type === 'integer' || type === 'boolean' || type === 'array';
     }
 
     private isSpecialCaseRoute(route: RouteDefinition): boolean {
@@ -192,15 +221,18 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
         if (openApiResponseMetadata.length === 0) return undefined;
 
         return openApiResponseMetadata.reduce((acc, metadata) => {
+            const { examples, ...schemaMetadata } = metadata;
             acc[metadata.statusCode] = {
                 description: metadata.description,
-                content: metadata.type
-                    ? {
-                          'application/json': {
-                              schema: this.generateOpenApiObjectFromMetadata(metadata)
+                content:
+                    metadata.type || examples
+                        ? {
+                              'application/json': {
+                                  schema: metadata.type ? this.generateOpenApiObjectFromMetadata(schemaMetadata) : undefined,
+                                  examples: this.operationGenerator.generateExamples(examples)
+                              }
                           }
-                      }
-                    : undefined
+                        : undefined
             };
             return acc;
         }, {} as any);
