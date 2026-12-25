@@ -612,7 +612,7 @@ describe('OpenApiDocumentGenerator', () => {
             expect(definition.paths['/test'].post.requestBody).toBeUndefined();
         });
 
-        it('should return undefined when body is primitive', () => {
+        it('should document a primitive body', () => {
             const route = {
                 path: '/test',
                 httpMethod: 'post',
@@ -641,10 +641,10 @@ describe('OpenApiDocumentGenerator', () => {
 
             const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
 
-            expect(definition.paths['/test'].post.requestBody).toBeUndefined();
+            expect(definition.paths['/test'].post.requestBody).toEqual({ required: true, content: { 'application/json': { schema: { type: 'string' } } } });
         });
 
-        it.each([String, Number, Boolean, Array])('should not generate requestBody for primitive %p', (type) => {
+        it.each([String, Number, Boolean, Array])('should document a body of primitive type %p', (type) => {
             const route = {
                 path: '/test',
                 httpMethod: 'post',
@@ -673,7 +673,10 @@ describe('OpenApiDocumentGenerator', () => {
 
             const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
 
-            expect(definition.paths['/test'].post.requestBody).toBeUndefined();
+            expect(definition.paths['/test'].post.requestBody).toEqual({
+                required: true,
+                content: { 'application/json': { schema: expect.objectContaining({ type: expect.any(String) }) } }
+            });
         });
 
         it('should generate a requestBody reference for a class', () => {
@@ -712,6 +715,7 @@ describe('OpenApiDocumentGenerator', () => {
             const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
 
             expect(definition.paths['/users'].post.requestBody).toEqual({
+                required: true,
                 content: {
                     'application/json': {
                         schema: {
@@ -861,7 +865,6 @@ describe('OpenApiDocumentGenerator', () => {
                         'application/json': {
                             schema: {
                                 type: 'string',
-                                statusCode: 200,
                                 description: 'Success'
                             }
                         }
@@ -1837,7 +1840,8 @@ describe('OpenApiDocumentGenerator', () => {
                     name: 'param3',
                     in: 'cookie',
                     schema: {
-                        type: 'array'
+                        type: 'array',
+                        items: {}
                     },
                     required: undefined
                 }

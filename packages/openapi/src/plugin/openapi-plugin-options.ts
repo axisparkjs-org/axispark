@@ -60,4 +60,9 @@ export interface OpenApiPluginOptions extends PluginOptions {
      * If true, the OpenAPI plugin will expose the YAML document as a REST endpoint.
      */
     exposeYaml?: boolean;
+    /**
+     * How a schema class that extends another schema class is documented. `allOf`: with `allOf`, a `$ref` to the schema of the parent class
+     * and its own properties. `flatten`: with every property, its own and the inherited ones. Defaults to `allOf`.
+     */
+    inheritance?: 'allOf' | 'flatten';
 }

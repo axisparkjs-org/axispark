@@ -8,6 +8,7 @@ The complete guide is in the [OpenApi Plugin documentation](https://axisparkjs.c
 
 - Builds the OpenAPI document from the registered routes and their parameters.
 - Describes schemas and responses with `@OpenApiSchema()`, `@OpenApiProperty()` and `@OpenApiResponse()`.
+- Infers the responses from the return types, and supports enums, maps, formats, compositions (`oneOf`, `anyOf`, `allOf`, `discriminator`) and inheritance (`allOf` with a `$ref` to the parent schema).
 - Serves the document as JSON (`openapi.json`) and YAML (`openapi.yaml`) under the HTTP plugin `basePath`.
 
 ## Install and register

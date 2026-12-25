@@ -94,6 +94,18 @@ describe.each([
         );
     });
 
+    it('should document the enums as reusable schemas', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
+        const json = await response.json();
+
+        expect(json.components.schemas.Todo.properties.priority).toEqual({
+            $ref: '#/components/schemas/TodoPriority',
+            description: 'The priority of the task'
+        });
+        expect(json.components.schemas.TodoPriority).toEqual({ type: 'string', enum: ['low', 'high'] });
+        expect(json.paths['/api/todos'].post.requestBody.required).toBe(true);
+    });
+
     it('should handle GET requests to /api/openapi.json and have all the routes defined', async () => {
         const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`, {
             method: 'GET'
