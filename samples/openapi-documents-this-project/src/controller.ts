@@ -1,7 +1,7 @@
 import { Body, Controller, Cookie, Delete, Get, Header, NotFoundError, Path, Post, Put, Query } from '@axisparkjs/http';
 import { TodoService } from './service';
 import { Todo } from './todo';
-import { NotEmpty, ParseInt, Pipe } from '@axisparkjs/engine';
+import { Default, NotEmpty, ParseArray, ParseBoolean, ParseInt, Pipe, Range } from '@axisparkjs/engine';
 import { OpenApiResponse } from '@axisparkjs/openapi';
 
 @Controller('todos')
@@ -12,6 +12,20 @@ export class TodoController {
     @OpenApiResponse({ statusCode: 200, type: 'array', items: [{ type: Todo }], description: 'Returns a list of todos' })
     getTodos() {
         return this.todoService.getTodos();
+    }
+
+    // The pipes validate the query and document it: no @OpenApi* decorator is needed for the constraints.
+    @Get('search')
+    @OpenApiResponse({ statusCode: 200, type: 'array', items: [{ type: Todo }], description: 'Searches the todos' })
+    searchTodos(
+        @Query('limit') @Pipe(Default(10), ParseInt(), Range(1, 100)) limit: number,
+        @Query('completed') @Pipe(Default(false), ParseBoolean()) completed: boolean,
+        @Query('ids') @Pipe(Default([]), ParseArray({ items: ParseInt(), maxItems: 20 })) ids: number[]
+    ) {
+        return this.todoService
+            .getTodos()
+            .filter((todo, index) => (ids.length === 0 || ids.includes(index)) && Boolean(todo.completed) === completed)
+            .slice(0, limit);
     }
 
     @Get(':index')

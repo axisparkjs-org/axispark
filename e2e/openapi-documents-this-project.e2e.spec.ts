@@ -110,6 +110,22 @@ describe.each([
         );
     });
 
+    it('should document the constraints of the pipes', async () => {
+        const json = await (await fetch(`${E2eTestFactory.url}/api/openapi.json`)).json();
+
+        expect(json.paths['/api/todos/search'].get.parameters).toEqual([
+            { name: 'limit', in: 'query', schema: { type: 'integer', default: 10, minimum: 1, maximum: 100 } },
+            { name: 'completed', in: 'query', schema: { type: 'boolean', default: false } },
+            { name: 'ids', in: 'query', schema: { type: 'array', default: [], items: { type: 'integer' }, maxItems: 20 } }
+        ]);
+        expect(json.paths['/api/todos/{index}'].get.parameters[0]).toEqual({ name: 'index', in: 'path', schema: { type: 'integer' }, required: true });
+    });
+
+    it('should validate the query as documented', async () => {
+        expect((await fetch(`${E2eTestFactory.url}/api/todos/search?limit=500`)).status).toBe(400);
+        expect((await fetch(`${E2eTestFactory.url}/api/todos/search?limit=5`)).status).toBe(200);
+    });
+
     it('should handle GET requests to /api/openapi.json and have defined all schemas', async () => {
         const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`, {
             method: 'GET'

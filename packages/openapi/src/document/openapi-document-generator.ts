@@ -8,6 +8,7 @@ import { OpenApiPropertyMetadata } from '../metadata/openapi-property-metadata';
 import { Inject, Injectable } from '@axisparkjs/di';
 import { OPENAPI_OPTIONS } from '../di';
 import { ParameterGenerator } from '@axisparkjs/engine';
+import { OpenApiConstraintsGenerator } from './openapi-constraints-generator';
 
 /**
  * A generator for creating OpenAPI document definitions based on route definitions and metadata.
@@ -17,11 +18,14 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     private readonly schemasToGenerate = new Set<ClassType>();
     private readonly shcemasAlreadyGenerated = new Set<ClassType>();
     private routes: RouteDefinition[];
+    private readonly constraintsGenerator: OpenApiConstraintsGenerator;
 
     constructor(
         @Inject(OPENAPI_OPTIONS) private readonly options: OpenApiPluginOptions,
         private readonly parameterGenerator: ParameterGenerator
-    ) {}
+    ) {
+        this.constraintsGenerator = new OpenApiConstraintsGenerator(options.inferConstraints ?? true);
+    }
 
     /**
      * Generates an OpenAPI document definition based on the provided route definitions.
@@ -79,13 +83,13 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
             .filter((property) => property.required)
             .map((property) => property.name || property.propertyKey.toString());
 
-        return {
+        return this.constraintsGenerator.schema(schema, {
             type: 'object',
             description: openApiSchemaMetadata?.description,
             [exampleKey]: openApiSchemaMetadata?.example,
             properties: this.generateProperties(schema),
             required: requiredProperties.length > 0 ? requiredProperties : undefined
-        };
+        });
     }
 
     private generateProperties(schema: ClassType): any {
@@ -127,14 +131,14 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
         return parameters.map((parameter) => {
             const { parameter: type, propertyKey, field, target, parameterIndex } = parameter;
             const typeMeta = OpenApiDocumentGenerator.extractTypeFromMetadata(target, propertyKey, parameterIndex);
-            return {
+            return this.constraintsGenerator.parameter(parameter, {
                 name: field ?? propertyKey.toString(),
                 in: type,
                 schema: {
                     type: typeMeta
                 },
                 required: type === 'path' ? true : undefined
-            };
+            });
         });
     }
 
@@ -149,6 +153,7 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
         if (this.isPrimitiveType(typeMeta)) return;
 
         return {
+            required: this.constraintsGenerator.bodyRequired(param),
             content: {
                 'application/json': {
                     schema: {
