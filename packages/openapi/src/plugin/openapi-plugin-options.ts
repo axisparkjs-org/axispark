@@ -60,4 +60,14 @@ export interface OpenApiPluginOptions extends PluginOptions {
      * If true, the OpenAPI plugin will expose the YAML document as a REST endpoint.
      */
     exposeYaml?: boolean;
+    /**
+     * Writes the document to files when the plugin is registered, for example only in development: a path (`.yaml` or `.yml` for YAML,
+     * JSON otherwise) or one path per format. The paths are relative to the current working directory.
+     */
+    outputFile?: string | { json?: string; yaml?: string };
+    /**
+     * Changes the generated document before it is served or written: add vendor extensions or paths, sort, etc. It receives the document
+     * as an object and returns the document to use.
+     */
+    transformDocument?: (document: Record<string, any>) => Record<string, any>;
 }

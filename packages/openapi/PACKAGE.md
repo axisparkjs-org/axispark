@@ -8,6 +8,7 @@ The complete guide is in the [OpenApi Plugin documentation](https://axisparkjs.c
 
 - Builds the OpenAPI document from the registered routes and their parameters.
 - Describes schemas and responses with `@OpenApiSchema()`, `@OpenApiProperty()` and `@OpenApiResponse()`.
+- Writes the document to files (`outputFile` option, `writeToFile()`, or the `axispark openapi` command of `@axisparkjs/cli`), and changes it with `transformDocument`.
 - Serves the document as JSON (`openapi.json`) and YAML (`openapi.yaml`) under the HTTP plugin `basePath`.
 
 ## Install and register
