@@ -1,4 +1,5 @@
 import { PluginOptions } from '@axisparkjs/core';
+import { OpenApiSecurityRequirement, OpenApiSecurityScheme } from '../types/openapi-security-scheme';
 
 /**
  * Interface representing the options for configuring the OpenAPI plugin.
@@ -60,4 +61,18 @@ export interface OpenApiPluginOptions extends PluginOptions {
      * If true, the OpenAPI plugin will expose the YAML document as a REST endpoint.
      */
     exposeYaml?: boolean;
+    /**
+     * The security schemes of the API, written to `components.securitySchemes`. The keys are the names that the security requirements reference.
+     */
+    securitySchemes?: Record<string, OpenApiSecurityScheme>;
+    /**
+     * The security requirements of the routes protected with `@Secured()` that do not set their own with `@OpenApiSecurity()`.
+     * By default, any of the schemes of `securitySchemes`.
+     */
+    defaultSecurity?: OpenApiSecurityRequirement[];
+    /**
+     * If true, the routes protected with `@Secured()` document the `401` and `403` responses, unless they declare them with `@OpenApiResponse()`.
+     * Defaults to `true`.
+     */
+    securedResponses?: boolean;
 }

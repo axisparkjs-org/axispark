@@ -94,6 +94,23 @@ describe.each([
         );
     });
 
+    it('should document the security schemes and the requirements of the secured routes', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
+        const json = await response.json();
+
+        expect(json.security).toBeUndefined();
+        expect(json.components.securitySchemes).toEqual({
+            bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+            apiKey: { type: 'apiKey', in: 'header', name: 'X-API-Key' }
+        });
+        expect(json.paths['/api/reports'].get.security).toEqual([{ bearer: [] }]);
+        expect(json.paths['/api/reports'].get.responses).toEqual(
+            expect.objectContaining({ 401: { description: 'Unauthorized' }, 403: { description: 'Forbidden' } })
+        );
+        expect(json.paths['/api/reports/export'].get.security).toEqual([{ apiKey: [] }]);
+        expect(json.paths['/api/todos'].get.security).toBeUndefined();
+    });
+
     it('should handle GET requests to /api/openapi.json and have all the routes defined', async () => {
         const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`, {
             method: 'GET'
