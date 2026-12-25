@@ -8,6 +8,7 @@ The complete guide is in the [OpenApi Plugin documentation](https://axisparkjs.c
 
 - Builds the OpenAPI document from the registered routes and their parameters.
 - Describes schemas and responses with `@OpenApiSchema()`, `@OpenApiProperty()` and `@OpenApiResponse()`.
+- Documents generic wrappers, such as pages or envelopes, with one class: `OpenApiGeneric('T')` in the wrapper and `OpenApiGenericOf(Page, { T: Todo })` for a concrete schema (`PageTodo`).
 - Serves the document as JSON (`openapi.json`) and YAML (`openapi.yaml`) under the HTTP plugin `basePath`.
 
 ## Install and register

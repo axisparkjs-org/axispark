@@ -2,7 +2,8 @@ import { Body, Controller, Cookie, Delete, Get, Header, NotFoundError, Path, Pos
 import { TodoService } from './service';
 import { Todo } from './todo';
 import { NotEmpty, ParseInt, Pipe } from '@axisparkjs/engine';
-import { OpenApiResponse } from '@axisparkjs/openapi';
+import { OpenApiGenericOf, OpenApiResponse } from '@axisparkjs/openapi';
+import { Page } from './page';
 
 @Controller('todos')
 export class TodoController {
@@ -12,6 +13,13 @@ export class TodoController {
     @OpenApiResponse({ statusCode: 200, type: 'array', items: [{ type: Todo }], description: 'Returns a list of todos' })
     getTodos() {
         return this.todoService.getTodos();
+    }
+
+    @Get('page')
+    @OpenApiResponse({ statusCode: 200, type: OpenApiGenericOf(Page, { T: Todo }), description: 'Returns the first page of todos' })
+    getTodosPage(): Page<Todo> {
+        const todos = this.todoService.getTodos();
+        return { items: todos.slice(0, 10), total: todos.length };
     }
 
     @Get(':index')
