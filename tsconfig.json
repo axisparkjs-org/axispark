@@ -67,6 +67,8 @@
             "@axisparkjs/websocket/*": ["./packages/websocket/src/*"],
             "@axisparkjs/websocket-socketio": ["./packages/websocket-socketio/src"],
             "@axisparkjs/websocket-socketio/*": ["./packages/websocket-socketio/src/*"],
+            "@axisparkjs/websocket-ws": ["./packages/websocket-ws/src"],
+            "@axisparkjs/websocket-ws/*": ["./packages/websocket-ws/src/*"],
             "@axisparkjs/samples": ["./samples"],
             "@axisparkjs/samples/*": ["./samples/*"]
         },
