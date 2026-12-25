@@ -29,6 +29,7 @@
         "@axisparkjs/di": "0.0.2",
         "@axisparkjs/logger": "0.0.2",
         "@axisparkjs/websocket": "0.0.2",
-        "@axisparkjs/websocket-socketio": "0.0.2"
+        "@axisparkjs/websocket-socketio": "0.0.2",
+        "@axisparkjs/websocket-ws": "0.0.2"
     }
 }

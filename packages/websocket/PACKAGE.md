@@ -13,7 +13,7 @@ The complete guide is in the [WebSocket Plugin documentation](https://axisparkjs
 
 ## Install and register
 
-Install the WebSocket plugin with an adapter, such as `@axisparkjs/websocket-socketio`:
+Install the WebSocket plugin with an adapter: `@axisparkjs/websocket-socketio` for Socket.IO clients, or `@axisparkjs/websocket-ws` for clients of the standard WebSocket protocol. The handlers are the same with both:
 
 ```bash
 npm install @axisparkjs/websocket @axisparkjs/websocket-socketio

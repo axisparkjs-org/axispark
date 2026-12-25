@@ -1,13 +1,11 @@
 import proxyaddr from 'proxy-addr';
-import type { WebSocketPluginOptions } from '@axisparkjs/websocket';
-
-type TrustProxyOption = NonNullable<WebSocketPluginOptions['trustProxy']>;
+import type { TrustProxyOption } from '@axisparkjs/http';
 
 /** A function that decides whether the proxy with an address, at a position of the `X-Forwarded-For` chain, is trusted. */
 export type TrustProxyFunction = (address: string, index: number) => boolean;
 
 /**
- * Compiles the `trustProxy` option with the same rules as the `trust proxy` setting of Express, which is used by the HTTP plugin.
+ * Compiles the `trustProxy` option of the plugin, used by the WebSocket adapters to implement `WebSocketConnection.remoteAddress`, with the same rules as the `trust proxy` setting of Express, which is used by the HTTP plugin.
  * @param option The trusted proxies. `false` or `undefined` trusts no proxy.
  * @returns The trust function, or undefined when no proxy is trusted.
  */

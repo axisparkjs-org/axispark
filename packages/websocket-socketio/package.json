@@ -53,10 +53,6 @@
         "@axisparkjs/di": "1.6.1",
         "@axisparkjs/logger": "1.6.1",
         "@axisparkjs/websocket": "1.6.1",
-        "proxy-addr": "^2.0.8",
         "socket.io": "^4.8.4"
-    },
-    "devDependencies": {
-        "@types/proxy-addr": "^2.0.3"
     }
 }

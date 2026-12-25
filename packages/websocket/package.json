@@ -52,6 +52,10 @@
         "@axisparkjs/engine": "1.6.1",
         "@axisparkjs/http": "1.6.1",
         "@axisparkjs/logger": "1.6.1",
-        "@axisparkjs/store": "1.6.1"
+        "@axisparkjs/store": "1.6.1",
+        "proxy-addr": "^2.0.8"
+    },
+    "devDependencies": {
+        "@types/proxy-addr": "^2.0.3"
     }
 }

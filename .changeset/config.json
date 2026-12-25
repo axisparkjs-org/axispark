@@ -25,7 +25,8 @@
         "@axisparkjs/telemetry",
         "@axisparkjs/test",
         "@axisparkjs/websocket",
-        "@axisparkjs/websocket-socketio"
+        "@axisparkjs/websocket-socketio",
+        "@axisparkjs/websocket-ws"
     ]],
     "linked": [],
     "access": "public",

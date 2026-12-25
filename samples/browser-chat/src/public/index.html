@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>AxiSpark.js chat</title>
+    </head>
+    <body>
+        <h1>AxiSpark.js chat</h1>
+        <p id="status">Connecting...</p>
+        <ul id="messages"></ul>
+        <form id="form">
+            <input id="text" aria-label="Message" autocomplete="off" />
+            <button>Send</button>
+            <button type="button" id="exit">Exit</button>
+        </form>
+        <script>
+            const $ = (id) => document.getElementById(id);
+            const url = new URL('/ws/chat', location.href);
+            url.protocol = url.protocol.replace('http', 'ws');
+
+            const socket = new WebSocket(url);
+            const pending = new Map();
+            let nextId = 1;
+
+            // Sends an event with an id, and resolves with the data of its acknowledgement.
+            const request = (event, data) =>
+                new Promise((resolve) => {
+                    const id = nextId++;
+                    pending.set(id, resolve);
+                    socket.send(JSON.stringify({ event, data, id }));
+                });
+
+            const show = (author, text) => {
+                const item = document.createElement('li');
+                item.textContent = `${author}: ${text}`;
+                $('messages').append(item);
+            };
+
+            socket.onmessage = ({ data: raw }) => {
+                const { event, data, id } = JSON.parse(raw);
+                if (event === 'ack') {
+                    pending.get(id)?.(data);
+                    pending.delete(id);
+                }
+                if (event === 'chat:welcome') $('status').textContent = `Connected as ${data.id}`;
+                if (event === 'chat:message') show(data.from, data.text);
+            };
+            socket.onclose = ({ code, reason }) => ($('status').textContent = `Disconnected (${code}) ${reason}`);
+
+            $('form').onsubmit = async (submit) => {
+                submit.preventDefault();
+                const reply = await request('chat:send', { text: $('text').value });
+                if (reply.error) return show('Error', reply.error);
+                show('You', reply.text);
+                $('text').value = '';
+            };
+            $('exit').onclick = () => socket.send(JSON.stringify({ event: 'chat:exit' }));
+        </script>
+    </body>
+</html>

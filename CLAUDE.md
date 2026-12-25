@@ -35,7 +35,7 @@ NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules npx jest --config jest.e2e.
 
 - Base: `common` (metadata, shared contracts), `di`, `logger`, `store`, and `core` (application, plugins, scanner, settings, health).
 - `engine` runs the handlers of every transport: steps, pipes, parameters, results, timeouts, rate limits and cache. `http`, `websocket` and `mcp` are transports on top of it. Behavior common to all transports goes in `engine`, not in one transport.
-- `http` and `websocket` are independent of the server library; `http-express`, `http-fastify` and `websocket-socketio` are their adapters. A change in the HTTP adapter contract needs both adapters, with the same behavior.
+- `http` and `websocket` are independent of the server library; `http-express`, `http-fastify`, `websocket-socketio` and `websocket-ws` are their adapters. A change in an adapter contract needs both adapters of the transport, with the same behavior.
 - A feature is a `Plugin` with `onRegister`, `onStart` and `onStop`, configured with an `XPluginOptionsFactory`. Plugins it needs go in `static dependencies`.
 - Decorators only write metadata (`Metadata.define` with `MetadataKeys`). A `XGenerator` turns it into a `XDefinition`, and a `XProcessor` or `XResolver` executes it. `packages/engine/src/timeout` is a short example.
 - Framework packages do not depend on OpenTelemetry. They expose instrumentation hooks, which `telemetry` implements.
