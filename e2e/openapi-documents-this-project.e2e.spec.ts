@@ -1,3 +1,4 @@
+import SwaggerParser from '@apidevtools/swagger-parser';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { HttpPlugin } from '@axisparkjs/http';
 import { OpenApiPlugin } from '@axisparkjs/openapi';
@@ -92,6 +93,15 @@ describe.each([
                 })
             })
         );
+    });
+
+    it('should serve a valid OpenAPI 3.1 document', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
+        const json = await response.json();
+
+        await expect(SwaggerParser.validate(json)).resolves.toBeDefined();
+        expect(json.security).toBeUndefined();
+        expect(json.components.schemas.Todo.properties.Task).toEqual(expect.not.objectContaining({ required: expect.anything() }));
     });
 
     it('should handle GET requests to /api/openapi.json and have all the routes defined', async () => {
