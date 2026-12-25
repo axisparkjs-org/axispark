@@ -3,6 +3,7 @@
     "changelog": false,
     "commit": false,
     "fixed": [[
+        "@axisparkjs/asyncapi",
         "@axisparkjs/cli",
         "@axisparkjs/common",
         "@axisparkjs/core",

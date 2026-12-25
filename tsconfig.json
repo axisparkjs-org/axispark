@@ -23,6 +23,8 @@
         "noUnusedParameters": true,
         "skipLibCheck": true,
         "paths": {
+            "@axisparkjs/asyncapi": ["./packages/asyncapi/src"],
+            "@axisparkjs/asyncapi/*": ["./packages/asyncapi/src/*"],
             "@axisparkjs/common": ["./packages/common/src"],
             "@axisparkjs/common/*": ["./packages/common/src/*"],
             "@axisparkjs/core": ["./packages/core/src"],

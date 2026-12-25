@@ -50,6 +50,11 @@ export const MetadataKeys = {
     WEBSOCKET: new MetadataKey('websocket'),
     WEBSOCKET_EVENT: new MetadataKey('websocket-event'),
 
+    /* AsyncApi */
+    ASYNCAPI_CHANNEL: new MetadataKey('asyncapi-channel'),
+    ASYNCAPI_MESSAGE: new MetadataKey('asyncapi-message'),
+    ASYNCAPI_SEND: new MetadataKey('asyncapi-send'),
+
     /* Mcp */
     MCP_SERVER: new MetadataKey('mcp-server'),
     MCP_TOOL: new MetadataKey('mcp-tool'),
