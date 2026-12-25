@@ -168,6 +168,9 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     }
 
     private generateSpecialCaseResponses(route: RouteDefinition) {
+        if (route.propertyKey === 'getOpenApiUi') {
+            return { 200: { description: 'Returns the documentation page', content: { 'text/html': { schema: { type: 'string' } } } } };
+        }
         const regex = /getOpenApi(Json)?(Yaml)?/;
         const match = route.propertyKey.toString().match(regex);
         const format = match ? (match[1] ?? match[2]) : '';

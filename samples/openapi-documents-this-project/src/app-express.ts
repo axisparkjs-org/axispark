@@ -47,7 +47,8 @@ app.use(
                 description: 'Find more info here',
                 url: 'https://example.com'
             }
-        }
+        },
+        ui: 'scalar'
     })
 );
 app.use(

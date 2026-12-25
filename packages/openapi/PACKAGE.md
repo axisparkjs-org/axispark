@@ -9,6 +9,7 @@ The complete guide is in the [OpenApi Plugin documentation](https://axisparkjs.c
 - Builds the OpenAPI document from the registered routes and their parameters.
 - Describes schemas and responses with `@OpenApiSchema()`, `@OpenApiProperty()` and `@OpenApiResponse()`.
 - Serves the document as JSON (`openapi.json`) and YAML (`openapi.yaml`) under the HTTP plugin `basePath`.
+- Serves a documentation page with Swagger UI, Scalar or Redoc (`ui` option), and protects or disables the documentation routes (`secured` and `enabled` options).
 
 ## Install and register
 
@@ -48,4 +49,4 @@ export class TodoController {
 }
 ```
 
-The document is available at `http://localhost:3000/api/openapi.json`.
+The document is available at `http://localhost:3000/api/openapi.json`. Add `ui: 'scalar'` to the options to browse it at `http://localhost:3000/api/docs`.
