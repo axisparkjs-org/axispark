@@ -21,6 +21,13 @@ jest.mock('@axisparkjs/common', () => ({
 }));
 
 jest.mock('./openapi-document-definition');
+jest.mock('./openapi-framework-metadata-generator', () => ({
+    OpenApiFrameworkMetadataGenerator: jest.fn().mockImplementation(() => ({
+        generateResponses: jest.fn((_route, declared) => declared),
+        generateMultipartRequestBody: jest.fn().mockReturnValue(undefined),
+        generatePaths: jest.fn((_route, path) => [{ path }])
+    }))
+}));
 
 describe('OpenApiDocumentGenerator', () => {
     const options: OpenApiPluginOptions = {
@@ -1896,7 +1903,7 @@ describe('OpenApiDocumentGenerator', () => {
             expect(definition.paths['/second'].delete).toBeDefined();
         });
 
-        it('should overwrite the same HTTP method on the same path', () => {
+        it('should keep the first route of the same HTTP method on the same path', () => {
             generator.generate([
                 {
                     path: '/test',
@@ -1914,7 +1921,7 @@ describe('OpenApiDocumentGenerator', () => {
 
             const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
 
-            expect(definition.paths['/test'].get.operationId).toBe('test-second');
+            expect(definition.paths['/test'].get.operationId).toBe('test-first');
         });
     });
 

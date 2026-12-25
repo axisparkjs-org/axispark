@@ -8,6 +8,7 @@ The complete guide is in the [OpenApi Plugin documentation](https://axisparkjs.c
 
 - Builds the OpenAPI document from the registered routes and their parameters.
 - Describes schemas and responses with `@OpenApiSchema()`, `@OpenApiProperty()` and `@OpenApiResponse()`.
+- Documents what the framework metadata implies: `@HttpCode()`, rate limits (`429`), timeouts (`408`), `@CacheVary()`, uploaded files (`multipart/form-data`) and route versions.
 - Serves the document as JSON (`openapi.json`) and YAML (`openapi.yaml`) under the HTTP plugin `basePath`.
 
 ## Install and register

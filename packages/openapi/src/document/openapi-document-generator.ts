@@ -1,13 +1,14 @@
 import { Generator, Metadata, MetadataKeys, ClassType } from '@axisparkjs/common';
 import { OpenApiDocumentDefinition } from './openapi-document-definition';
 import { OpenApiPluginOptions } from '../plugin/openapi-plugin-options';
-import { RouteDefinition } from '@axisparkjs/http';
+import { HTTP_OPTIONS, HttpPluginOptions, RouteDefinition } from '@axisparkjs/http';
 import { OpenApiResponseMetadata } from '../metadata/openapi-response-metadata';
 import { OpenApiSchemaMetadata } from '../metadata/openapi-schema-metadata';
 import { OpenApiPropertyMetadata } from '../metadata/openapi-property-metadata';
 import { Inject, Injectable } from '@axisparkjs/di';
 import { OPENAPI_OPTIONS } from '../di';
 import { ParameterGenerator } from '@axisparkjs/engine';
+import { OpenApiFrameworkMetadataGenerator, OpenApiVersionParameter } from './openapi-framework-metadata-generator';
 
 /**
  * A generator for creating OpenAPI document definitions based on route definitions and metadata.
@@ -17,11 +18,15 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     private readonly schemasToGenerate = new Set<ClassType>();
     private readonly shcemasAlreadyGenerated = new Set<ClassType>();
     private routes: RouteDefinition[];
+    private readonly frameworkGenerator: OpenApiFrameworkMetadataGenerator;
 
     constructor(
         @Inject(OPENAPI_OPTIONS) private readonly options: OpenApiPluginOptions,
-        private readonly parameterGenerator: ParameterGenerator
-    ) {}
+        private readonly parameterGenerator: ParameterGenerator,
+        @Inject(HTTP_OPTIONS) httpOptions?: HttpPluginOptions
+    ) {
+        this.frameworkGenerator = new OpenApiFrameworkMetadataGenerator(options, httpOptions);
+    }
 
     /**
      * Generates an OpenAPI document definition based on the provided route definitions.
@@ -29,7 +34,7 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
      * @returns An `OpenApiDocumentDefinition` instance representing the generated OpenAPI document.
      */
     generate(routes: readonly RouteDefinition[]): OpenApiDocumentDefinition {
-        this.routes = [...routes];
+        this.routes = routes.flatMap((route) => route.candidates ?? [route]);
         const data: object = {
             openapi: '3.1.0',
             info: {
@@ -102,20 +107,44 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     private generatePaths() {
         return this.routes.reduce((acc, route) => {
             const { path, httpMethod, target, propertyKey } = route;
-            const openApiPath = this.transformPathToOpenApiFormat(path);
+            const versionedPaths = this.isSpecialCaseRoute(route)
+                ? [{ path: this.transformPathToOpenApiFormat(path) }]
+                : this.frameworkGenerator.generatePaths(route, this.transformPathToOpenApiFormat(path));
 
-            if (!acc[openApiPath]) acc[openApiPath] = {};
+            for (const { path: openApiPath, versionParameter } of versionedPaths) {
+                if (!acc[openApiPath]) acc[openApiPath] = {};
 
-            acc[openApiPath][httpMethod] = {
-                operationId: this.generateOperationId(target, propertyKey),
-                responses: this.isSpecialCaseRoute(route) ? this.generateSpecialCaseResponses(route) : this.generateResponses(route),
-                parameters: this.generateParameters(route),
-                requestBody: this.generateRequestBody(route),
-                summary: `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`
-            };
+                const existing = acc[openApiPath][httpMethod];
+                if (existing) {
+                    this.mergeVersionParameter(existing, versionParameter);
+                    continue;
+                }
+
+                const operationId = this.generateOperationId(target, propertyKey);
+                const responses = this.isSpecialCaseRoute(route)
+                    ? this.generateSpecialCaseResponses(route)
+                    : this.frameworkGenerator.generateResponses(route, this.generateResponses(route));
+                const parameters = this.generateParameters(route);
+                acc[openApiPath][httpMethod] = {
+                    operationId,
+                    responses,
+                    parameters: versionParameter ? [...(parameters ?? []), versionParameter] : parameters,
+                    requestBody: this.generateRequestBody(route),
+                    summary: `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`
+                };
+            }
 
             return acc;
         }, {} as any);
+    }
+
+    private mergeVersionParameter(operation: any, versionParameter?: OpenApiVersionParameter): void {
+        if (!versionParameter?.schema.enum) return;
+        const parameter = (operation.parameters ?? []).find(
+            (item: OpenApiVersionParameter) => item.name === versionParameter.name && item.in === versionParameter.in
+        );
+        if (!parameter?.schema.enum) return;
+        parameter.schema.enum = [...new Set([...parameter.schema.enum, ...versionParameter.schema.enum])];
     }
 
     private generateParameters(route: RouteDefinition) {
@@ -140,12 +169,15 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
 
     private generateRequestBody(route: RouteDefinition) {
         const allowedParameterTypes = ['body'];
-        let parameters = this.parameterGenerator.generate(undefined, route, false);
-        parameters = parameters.filter((parameter) => allowedParameterTypes.includes(parameter.parameter));
-        if (parameters.length === 0) return undefined;
+        const allParameters = this.parameterGenerator.generate(undefined, route, false);
+        const parameters = allParameters.filter((parameter) => allowedParameterTypes.includes(parameter.parameter));
         const param = parameters[0];
+        const typeMeta = param ? OpenApiDocumentGenerator.extractTypeFromMetadata(param.target, param.propertyKey, param.parameterIndex) : undefined;
+        const bodySchema = typeMeta && !this.isPrimitiveType(typeMeta) ? { $ref: this.generateReferenceForSchema(typeMeta as ClassType) } : undefined;
 
-        const typeMeta = OpenApiDocumentGenerator.extractTypeFromMetadata(param.target, param.propertyKey, param.parameterIndex);
+        const multipart = this.frameworkGenerator.generateMultipartRequestBody(allParameters, bodySchema);
+        if (multipart) return multipart;
+        if (parameters.length === 0) return undefined;
         if (this.isPrimitiveType(typeMeta)) return;
 
         return {

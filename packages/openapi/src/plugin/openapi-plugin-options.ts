@@ -60,4 +60,11 @@ export interface OpenApiPluginOptions extends PluginOptions {
      * If true, the OpenAPI plugin will expose the YAML document as a REST endpoint.
      */
     exposeYaml?: boolean;
+    /**
+     * If true, the document includes what the metadata of the framework implies: the success response of `@HttpCode()`, the `429` response
+     * of the rate limited routes, the `408` response of the routes with a timeout, the `Vary` header of `@CacheVary()`, the
+     * `multipart/form-data` request bodies of the routes with uploaded files and the versions of the routes. A response declared with
+     * `@OpenApiResponse()` is never replaced. Defaults to `true`.
+     */
+    frameworkResponses?: boolean;
 }
