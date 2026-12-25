@@ -8,6 +8,7 @@ The complete guide is in the [OpenApi Plugin documentation](https://axisparkjs.c
 
 - Builds the OpenAPI document from the registered routes and their parameters.
 - Describes schemas and responses with `@OpenApiSchema()`, `@OpenApiProperty()` and `@OpenApiResponse()`.
+- Documents the constraints validated at runtime, declared once: the pipe steps of the parameters (`ParseInt`, `ParseUuid`, `ParseEnum`, `ParseArray`, `Default`, `Range`...) and the `class-validator` decorators of the bodies validated with `ValidateSchema` (`inferConstraints` option).
 - Serves the document as JSON (`openapi.json`) and YAML (`openapi.yaml`) under the HTTP plugin `basePath`.
 
 ## Install and register

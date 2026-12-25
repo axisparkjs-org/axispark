@@ -60,4 +60,10 @@ export interface OpenApiPluginOptions extends PluginOptions {
      * If true, the OpenAPI plugin will expose the YAML document as a REST endpoint.
      */
     exposeYaml?: boolean;
+    /**
+     * If true (the default), the constraints validated at runtime are added to the document: the pipe steps of the parameters (`ParseInt`,
+     * `ParseUuid`, `ParseEnum`, `Default`...) and the `class-validator` decorators of the schemas that `ValidateSchema` enforces. The
+     * values written with the `@OpenApi*` decorators win over the inferred ones.
+     */
+    inferConstraints?: boolean;
 }
