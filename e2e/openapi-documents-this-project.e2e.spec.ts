@@ -110,6 +110,14 @@ describe.each([
         );
     });
 
+    it('should document a generic wrapper with a concrete schema', async () => {
+        const json = await (await fetch(`${E2eTestFactory.url}/api/openapi.json`)).json();
+
+        expect(json.paths['/api/todos/page'].get.responses['200'].content['application/json'].schema).toEqual({ $ref: '#/components/schemas/PageTodo' });
+        expect(json.components.schemas.PageTodo.properties.items).toMatchObject({ type: 'array', items: { $ref: '#/components/schemas/Todo' } });
+        expect((await fetch(`${E2eTestFactory.url}/api/todos/page`)).status).toBe(200);
+    });
+
     it('should handle GET requests to /api/openapi.json and have defined all schemas', async () => {
         const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`, {
             method: 'GET'
