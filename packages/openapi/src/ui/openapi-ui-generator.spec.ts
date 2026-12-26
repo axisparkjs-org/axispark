@@ -26,6 +26,17 @@ describe('OpenApiUiGenerator', () => {
         expect(html).toContain(`Redoc.init("/openapi.json", {}, document.getElementById('redoc'))`);
     });
 
+    it('should remove the trailing slashes of the assets URL in linear time', () => {
+        const slashes = '/'.repeat(100_000);
+        const start = performance.now();
+
+        const html = generator.generate({ ui: 'redoc', title: 'API', documentUrl: '/x', uiAssetsUrl: `/assets${slashes}x${slashes}` });
+
+        expect(html).toContain(`src="/assets${slashes}x/redoc.standalone.js"`);
+        expect(generator.generate({ ui: 'redoc', title: 'API', documentUrl: '/x', uiAssetsUrl: '///' })).toContain('src="/redoc.standalone.js"');
+        expect(performance.now() - start).toBeLessThan(1000);
+    });
+
     it('should escape the title and the values of the scripts', () => {
         const html = generator.generate({ ui: 'scalar', title: '<b>"API"</b> & co', documentUrl: '/x', uiOptions: { text: '</script>\u2028\u2029' } });
 

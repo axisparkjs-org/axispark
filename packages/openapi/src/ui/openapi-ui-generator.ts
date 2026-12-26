@@ -36,7 +36,7 @@ export class OpenApiUiGenerator {
      * @returns The HTML of the page.
      */
     generate(options: OpenApiUiPageOptions): string {
-        const assetsUrl = (options.uiAssetsUrl ?? CDN_URLS[options.ui]).replace(/\/+$/, '');
+        const assetsUrl = this.trimTrailingSlashes(options.uiAssetsUrl ?? CDN_URLS[options.ui]);
         const title = this.escapeHtml(options.title);
         switch (options.ui) {
             case 'swagger':
@@ -97,5 +97,12 @@ export class OpenApiUiGenerator {
 
     private escapeHtml(value: string): string {
         return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // Without a regular expression: `/\/+$/` backtracks on long runs of slashes, and the URL comes from the options.
+    private trimTrailingSlashes(url: string): string {
+        let end = url.length;
+        while (end > 0 && url[end - 1] === '/') end--;
+        return url.slice(0, end);
     }
 }
