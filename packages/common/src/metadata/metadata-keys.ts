@@ -50,6 +50,7 @@ export const MetadataKeys = {
     OPENAPI_EXCLUDE: new MetadataKey('openapi-exclude'),
     OPENAPI_PARAMETER: new MetadataKey('openapi-parameter'),
     OPENAPI_BODY: new MetadataKey('openapi-body'),
+    OPENAPI_SECURITY: new MetadataKey('openapi-security'),
 
     /* WebSockets */
     WEBSOCKET: new MetadataKey('websocket'),

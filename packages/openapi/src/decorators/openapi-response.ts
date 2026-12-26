@@ -4,6 +4,8 @@ import { DistributiveOmit } from '../types/distributive-omit';
 
 /**
  * Decorator for adding OpenAPI response metadata to class methods.
+ * The responses of a method are inherited by the same method of a subclass, and the decorators of the subclass never change the metadata of the
+ * parent class.
  * @param metadata The metadata for the OpenAPI response.
  * @returns A method decorator.
  */
@@ -11,7 +13,7 @@ export function OpenApiResponse(
     metadata: DistributiveOmit<OpenApiResponseMetadata, 'target' | 'propertyKey'> | OpenApiResponseMetadata['statusCode']
 ): MethodDecorator {
     return (target, propertyKey) => {
-        const openApiResponseMetadata = Metadata.get<OpenApiResponseMetadata[]>(MetadataKeys.OPENAPI_RESPONSE, target, propertyKey) ?? [];
+        const openApiResponseMetadata = [...(Metadata.get<OpenApiResponseMetadata[]>(MetadataKeys.OPENAPI_RESPONSE, target, propertyKey) ?? [])];
 
         const finalMetadata: OpenApiResponseMetadata = {
             target: Metadata.normalizeTarget(target),

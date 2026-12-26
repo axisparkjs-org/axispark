@@ -7,3 +7,4 @@ export * from './openapi-tags-metadata';
 export * from './openapi-exclude-metadata';
 export * from './openapi-parameter-metadata';
 export * from './openapi-body-metadata';
+export * from './openapi-security-metadata';

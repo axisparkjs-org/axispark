@@ -1,4 +1,5 @@
 import { PluginOptions } from '@axisparkjs/core';
+import { OpenApiSecurityRequirement, OpenApiSecurityScheme } from '../types/openapi-security-scheme';
 
 /**
  * Interface representing the options for configuring the OpenAPI plugin.
@@ -70,4 +71,25 @@ export interface OpenApiPluginOptions extends PluginOptions {
      * Defaults to `true`.
      */
     defaultTags?: boolean;
+    /**
+     * If true, the document includes what the metadata of the framework implies: the success response of `@HttpCode()`, the `429` response
+     * of the rate limited routes, the `408` response of the routes with a timeout, the `Vary` header of `@CacheVary()`, the
+     * `multipart/form-data` request bodies of the routes with uploaded files and the versions of the routes. A response declared with
+     * `@OpenApiResponse()` is never replaced. Defaults to `true`.
+     */
+    frameworkResponses?: boolean;
+    /**
+     * The security schemes of the API, written to `components.securitySchemes`. The keys are the names that the security requirements reference.
+     */
+    securitySchemes?: Record<string, OpenApiSecurityScheme>;
+    /**
+     * The security requirements of the routes protected with `@Secured()` that do not set their own with `@OpenApiSecurity()`.
+     * By default, any of the schemes of `securitySchemes`.
+     */
+    defaultSecurity?: OpenApiSecurityRequirement[];
+    /**
+     * If true, the routes protected with `@Secured()` document the `401` and `403` responses, unless they declare them with `@OpenApiResponse()`.
+     * Defaults to `true`.
+     */
+    securedResponses?: boolean;
 }

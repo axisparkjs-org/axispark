@@ -6,3 +6,4 @@ export * from './openapi-tags';
 export * from './openapi-exclude';
 export * from './openapi-parameter';
 export * from './openapi-body';
+export * from './openapi-security';
