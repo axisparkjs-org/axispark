@@ -1,31 +1,44 @@
 import { Generator, Metadata, MetadataKeys, ClassType } from '@axisparkjs/common';
 import { OpenApiDocumentDefinition } from './openapi-document-definition';
 import { OpenApiPluginOptions } from '../plugin/openapi-plugin-options';
-import { defaultStatusCode, HttpCodeMetadata, HttpStatusCode, RouteDefinition } from '@axisparkjs/http';
+import { defaultStatusCode, HTTP_OPTIONS, HttpCodeMetadata, HttpPluginOptions, HttpStatusCode, RouteDefinition } from '@axisparkjs/http';
 import { OpenApiResponseMetadata } from '../metadata/openapi-response-metadata';
 import { OpenApiSchemaMetadata } from '../metadata/openapi-schema-metadata';
 import { OpenApiPropertyMetadata } from '../metadata/openapi-property-metadata';
+import { ArrayApiObjectMetadata, OpenApiObjectMetadata } from '../metadata/openapi-object-metadata';
 import { Inject, Injectable } from '@axisparkjs/di';
 import { OPENAPI_OPTIONS } from '../di';
 import { ParameterGenerator } from '@axisparkjs/engine';
 import { OpenApiTypeInference } from './openapi-type-inference';
-import { OpenApiObjectMetadata } from '../metadata/openapi-object-metadata';
+import { OpenApiFrameworkMetadataGenerator, OpenApiVersionParameter } from './openapi-framework-metadata-generator';
+import { OpenApiOperationGenerator } from './openapi-operation-generator';
+import { OpenApiSecurityGenerator } from './openapi-security-generator';
 
 /**
- * A generator for creating OpenAPI document definitions based on route definitions and metadata.
+ * A generator for creating OpenAPI 3.1 document definitions based on route definitions and metadata.
+ * The generator never changes the metadata, and each call of `generate` starts from an empty state, so the same routes always produce the same document.
  */
 @Injectable()
 export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefinition> {
-    private readonly schemasToGenerate = new Set<ClassType>();
-    private readonly shcemasAlreadyGenerated = new Set<ClassType>();
+    private schemasToGenerate = new Set<ClassType>();
+    private schemasAlreadyGenerated = new Set<ClassType>();
+    private operationIds = new Set<string>();
     private routes: RouteDefinition[];
     private readonly typeInference = new OpenApiTypeInference();
     private enumSchemas = new Map<string, object>();
+    private readonly frameworkGenerator: OpenApiFrameworkMetadataGenerator;
+    private readonly operationGenerator: OpenApiOperationGenerator;
+    private readonly securityGenerator: OpenApiSecurityGenerator;
 
     constructor(
         @Inject(OPENAPI_OPTIONS) private readonly options: OpenApiPluginOptions,
-        private readonly parameterGenerator: ParameterGenerator
-    ) {}
+        private readonly parameterGenerator: ParameterGenerator,
+        @Inject(HTTP_OPTIONS) httpOptions?: HttpPluginOptions
+    ) {
+        this.frameworkGenerator = new OpenApiFrameworkMetadataGenerator(options, httpOptions);
+        this.operationGenerator = new OpenApiOperationGenerator(options);
+        this.securityGenerator = new OpenApiSecurityGenerator(options);
+    }
 
     /**
      * Generates an OpenAPI document definition based on the provided route definitions.
@@ -33,7 +46,10 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
      * @returns An `OpenApiDocumentDefinition` instance representing the generated OpenAPI document.
      */
     generate(routes: readonly RouteDefinition[]): OpenApiDocumentDefinition {
-        this.routes = [...routes];
+        this.schemasToGenerate = new Set<ClassType>();
+        this.schemasAlreadyGenerated = new Set<ClassType>();
+        this.operationIds = new Set<string>();
+        this.routes = routes.flatMap((route) => route.candidates ?? [route]);
         this.enumSchemas = new Map<string, object>();
         const data: object = {
             openapi: '3.1.0',
@@ -50,10 +66,10 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
             tags: this.options.info.tags,
             servers: this.options.info.servers,
             webhooks: undefined,
-            security: [],
             paths: this.generatePaths(),
             components: {
-                schemas: this.generateSchemas()
+                schemas: this.generateSchemas(),
+                securitySchemes: this.securityGenerator.generateSchemes()
             }
         };
         return new OpenApiDocumentDefinition(data);
@@ -62,9 +78,9 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     private generateSchemas(): any {
         let schemas = {};
         do {
-            const filteredSchemas = Array.from(this.schemasToGenerate).filter((schema) => !this.shcemasAlreadyGenerated.has(schema));
+            const filteredSchemas = Array.from(this.schemasToGenerate).filter((schema) => !this.schemasAlreadyGenerated.has(schema));
             this.schemasToGenerate.clear();
-            filteredSchemas.forEach((schema) => this.shcemasAlreadyGenerated.add(schema));
+            filteredSchemas.forEach((schema) => this.schemasAlreadyGenerated.add(schema));
 
             const result = filteredSchemas.reduce((acc, schema) => {
                 acc[this.generateNameForSchema(schema)] = this.generateSchema(schema);
@@ -106,7 +122,6 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
         if (openApiPropertiesMetadata.length === 0) return undefined;
         return openApiPropertiesMetadata.reduce((acc, metadata) => {
             const name = metadata.name || metadata.propertyKey.toString();
-            metadata.name = undefined;
             acc[name] = this.generateOpenApiObjectFromMetadata(metadata);
             return acc;
         }, {} as any);
@@ -115,20 +130,59 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     private generatePaths() {
         return this.routes.reduce((acc, route) => {
             const { path, httpMethod, target, propertyKey } = route;
-            const openApiPath = this.transformPathToOpenApiFormat(path);
+            if (!this.isSpecialCaseRoute(route) && this.operationGenerator.isExcluded(route)) return acc;
+            const versionedPaths = this.isSpecialCaseRoute(route)
+                ? [{ path: this.transformPathToOpenApiFormat(path) }]
+                : this.frameworkGenerator.generatePaths(route, this.transformPathToOpenApiFormat(path));
 
-            if (!acc[openApiPath]) acc[openApiPath] = {};
+            for (const { path: openApiPath, versionParameter } of versionedPaths) {
+                if (!acc[openApiPath]) acc[openApiPath] = {};
 
-            acc[openApiPath][httpMethod] = {
-                operationId: this.generateOperationId(target, propertyKey),
-                responses: this.isSpecialCaseRoute(route) ? this.generateSpecialCaseResponses(route) : this.generateResponses(route),
-                parameters: this.generateParameters(route),
-                requestBody: this.generateRequestBody(route),
-                summary: `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`
-            };
+                // The first route of a path and method wins; the next versions only add their values to the version parameter.
+                const existing = acc[openApiPath][httpMethod];
+                if (existing) {
+                    this.mergeVersionParameter(existing, versionParameter);
+                    continue;
+                }
+
+                const operationId = this.generateOperationId(target, propertyKey);
+                const summary = `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`;
+                if (this.isSpecialCaseRoute(route)) {
+                    acc[openApiPath][httpMethod] = { operationId, responses: this.generateSpecialCaseResponses(route), summary };
+                    continue;
+                }
+
+                const security = this.securityGenerator.generate(route);
+                const responses = this.frameworkGenerator.generateResponses(route, this.generateResponses(route));
+                const schemaFactory = (metadata: any) => this.generateOpenApiObjectFromMetadata(metadata);
+                const description = this.operationGenerator.describe(route, operationId, summary);
+                const parameters = this.operationGenerator.generateParameters(route, this.generateParameters(route), schemaFactory);
+                const requestBody = this.operationGenerator.generateRequestBody(route, this.generateRequestBody(route), schemaFactory);
+                acc[openApiPath][httpMethod] = {
+                    operationId: description.operationId,
+                    responses: Object.keys(security.responses).length > 0 ? { ...security.responses, ...responses } : responses,
+                    security: security.security,
+                    parameters: versionParameter ? [...(parameters ?? []), versionParameter] : parameters,
+                    requestBody,
+                    summary: description.summary,
+                    description: description.description,
+                    deprecated: description.deprecated,
+                    externalDocs: description.externalDocs,
+                    tags: description.tags
+                };
+            }
 
             return acc;
         }, {} as any);
+    }
+
+    private mergeVersionParameter(operation: any, versionParameter?: OpenApiVersionParameter): void {
+        if (!versionParameter?.schema.enum) return;
+        const parameter = (operation.parameters ?? []).find(
+            (item: OpenApiVersionParameter) => item.name === versionParameter.name && item.in === versionParameter.in
+        );
+        if (!parameter?.schema.enum) return;
+        parameter.schema.enum = [...new Set([...parameter.schema.enum, ...versionParameter.schema.enum])];
     }
 
     private generateParameters(route: RouteDefinition) {
@@ -140,7 +194,6 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
         return parameters.map((parameter) => {
             const { parameter: type, propertyKey, field, target, parameterIndex } = parameter;
             const typeMeta = OpenApiDocumentGenerator.extractTypeFromMetadata(target, propertyKey, parameterIndex);
-            const designType = Metadata.get<unknown[]>(MetadataKeys.DESIGN_PARAM_TYPES, target.prototype, propertyKey, false)?.[parameterIndex];
             const isSchema = !this.isPrimitiveType(typeMeta) && typeof typeMeta === 'function' && this.typeInference.isSchema(typeMeta);
             const isArray = typeMeta === 'array';
             return {
@@ -150,7 +203,7 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
                     ? { $ref: this.generateReferenceForSchema(typeMeta as ClassType) }
                     : {
                           type: this.isPrimitiveType(typeMeta) ? typeMeta : undefined,
-                          format: designType === Date ? 'date-time' : undefined,
+                          format: OpenApiDocumentGenerator.extractFormatFromMetadata(target, propertyKey, parameterIndex),
                           items: isArray ? {} : undefined
                       },
                 required: type === 'path' ? true : undefined,
@@ -162,24 +215,24 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
 
     private generateRequestBody(route: RouteDefinition) {
         const allowedParameterTypes = ['body'];
-        let parameters = this.parameterGenerator.generate(undefined, route, false);
-        parameters = parameters.filter((parameter) => allowedParameterTypes.includes(parameter.parameter));
-        if (parameters.length === 0) return undefined;
+        const allParameters = this.parameterGenerator.generate(undefined, route, false);
+        const parameters = allParameters.filter((parameter) => allowedParameterTypes.includes(parameter.parameter));
         const param = parameters[0];
-
-        const typeMeta = OpenApiDocumentGenerator.extractTypeFromMetadata(param.target, param.propertyKey, param.parameterIndex);
+        const typeMeta = param ? OpenApiDocumentGenerator.extractTypeFromMetadata(param.target, param.propertyKey, param.parameterIndex) : undefined;
         const isPrimitive = this.isPrimitiveType(typeMeta);
-        if (!isPrimitive && (typeMeta === Object || typeMeta === undefined)) return;
+        // `Object` is the type of the parameters without a class, such as interfaces: it has no schema.
+        const bodySchema =
+            typeMeta !== undefined && typeMeta !== Object && !isPrimitive ? { $ref: this.generateReferenceForSchema(typeMeta as ClassType) } : undefined;
+
+        const multipart = this.frameworkGenerator.generateMultipartRequestBody(allParameters, bodySchema);
+        if (multipart) return multipart;
+        if (!param || (!isPrimitive && !bodySchema)) return undefined;
 
         return {
             required: true,
             content: {
                 'application/json': {
-                    schema: isPrimitive
-                        ? { type: typeMeta, items: typeMeta === 'array' ? {} : undefined }
-                        : {
-                              $ref: this.generateReferenceForSchema(typeMeta as ClassType)
-                          }
+                    schema: isPrimitive ? { type: typeMeta, items: typeMeta === 'array' ? {} : undefined } : bodySchema
                 }
             }
         };
@@ -219,20 +272,23 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
         const schemaOnly = allResponseMetadata.find((metadata) => metadata.statusCode === undefined && metadata.type !== undefined);
         const hasSuccess = openApiResponseMetadata.some((metadata) => metadata.statusCode === 'default' || String(metadata.statusCode).startsWith('2'));
         const inferred = hasSuccess ? undefined : (schemaOnly ?? this.inferResponseFromReturnType(route));
-        const inferredResponse = inferred ? { ...inferred, statusCode: this.successStatusCode(route) } : undefined;
-        if (inferredResponse) openApiResponseMetadata.push(inferredResponse);
-        if (openApiResponseMetadata.length === 0) return undefined;
+        if (inferred) openApiResponseMetadata.push({ ...inferred, statusCode: this.successStatusCode(route) });
+        if (openApiResponseMetadata.length === 0) return this.generateDefaultResponse(route);
 
         return openApiResponseMetadata.reduce((acc, metadata) => {
-            acc[metadata.statusCode as number | 'default'] = {
-                description: metadata.description ?? (metadata === inferredResponse ? this.describeStatusCode(metadata.statusCode as number) : undefined),
-                content: metadata.type
-                    ? {
-                          'application/json': {
-                              schema: this.generateOpenApiObjectFromMetadata(metadata)
+            const statusCode = metadata.statusCode as number | 'default';
+            const { examples, ...schemaMetadata } = metadata;
+            acc[statusCode] = {
+                description: metadata.description ?? this.describeStatusCode(statusCode),
+                content:
+                    metadata.type || examples
+                        ? {
+                              'application/json': {
+                                  schema: metadata.type ? this.generateOpenApiObjectFromMetadata(schemaMetadata) : undefined,
+                                  examples: this.operationGenerator.generateExamples(examples)
+                              }
                           }
-                      }
-                    : undefined
+                        : undefined
             };
             return acc;
         }, {} as any);
@@ -246,19 +302,6 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
 
     private successStatusCode(route: RouteDefinition): number {
         return Metadata.get<HttpCodeMetadata>(MetadataKeys.HTTP_CODE, route.target, route.propertyKey)?.statusCode ?? defaultStatusCode(route.httpMethod);
-    }
-
-    private describeStatusCode(statusCode: number): string {
-        const name = HttpStatusCode[statusCode] as string | undefined;
-        return name ? name.replace(/([a-z])([A-Z])/g, '$1 $2') : `Response ${statusCode}`;
-    }
-
-    private generateOpenApiObjectFromMetadata(metadata: OpenApiPropertyMetadata | OpenApiResponseMetadata | OpenApiObjectMetadata): any {
-        const composition = this.generateComposition(metadata);
-        if (composition) return composition;
-        if (metadata.enum !== undefined) return this.generateEnum(metadata);
-        if (metadata.type === 'object') return this.generateMap(metadata as any);
-        return this.generateTypedSchema(metadata);
     }
 
     private generateComposition(metadata: OpenApiObjectMetadata | OpenApiResponseMetadata): any {
@@ -289,7 +332,7 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
         const inferredType = this.typeInference.enumType(values);
         const declaredType = this.isPrimitiveType(metadata.type) && metadata.type !== 'array' ? metadata.type : undefined;
         const type = declaredType === undefined || (declaredType === 'number' && inferredType === 'integer') ? inferredType : declaredType;
-        const { target, propertyKey, name, required, statusCode, enumName, enum: _enum, items, ...rest } = metadata as any;
+        const { target, propertyKey, name, required, nullable, statusCode, examples, enumName, enum: _enum, items, ...rest } = metadata as any;
         const enumSchema = { type, enum: values };
         if (!enumName) return { ...rest, ...enumSchema };
 
@@ -315,64 +358,108 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
         };
     }
 
-    private generateTypedSchema(metadata: OpenApiPropertyMetadata | OpenApiResponseMetadata | OpenApiObjectMetadata): any {
-        const isPrimitive = this.isPrimitiveType(metadata.type);
-        const schemaData = !isPrimitive
-            ? {
-                  $ref: this.generateReferenceForSchema(metadata.type as ClassType)
-              }
-            : undefined;
-
-        const isArray = metadata.type === 'array';
-        const arrayData = isArray
-            ? {
-                  type: 'array',
-                  items:
-                      metadata.items?.length > 0
-                          ? metadata.items.length === 1
-                              ? {
-                                    type: this.isPrimitiveType(metadata.items[0].type) ? metadata.items[0].type : undefined,
-                                    $ref: !this.isPrimitiveType(metadata.items[0].type)
-                                        ? this.generateReferenceForSchema(metadata.items[0].type as ClassType)
-                                        : undefined
-                                }
-                              : {
-                                    oneOf: metadata.items.map((item) => {
-                                        const isPrimitive = this.isPrimitiveType(item.type);
-                                        return {
-                                            type: isPrimitive ? item.type : undefined,
-                                            $ref: !isPrimitive ? this.generateReferenceForSchema(item.type as ClassType) : undefined
-                                        };
-                                    })
-                                }
-                          : undefined,
-                  example: metadata.example,
-                  default: metadata.default,
-                  minItems: metadata.minItems,
-                  maxItems: metadata.maxItems,
-                  uniqueItems: metadata.uniqueItems
-              }
-            : undefined;
-
-        const basicData =
-            isPrimitive && !isArray
-                ? (() => {
-                      const { target, propertyKey, statusCode, discriminator, ...rest } = metadata as any;
-                      return rest;
-                  })()
-                : undefined;
-
+    private generateDefaultResponse(route: RouteDefinition) {
+        const statusCode = this.successStatusCode(route);
         return {
-            ...schemaData,
-            ...arrayData,
-            ...basicData
+            [statusCode]: {
+                description: this.describeStatusCode(statusCode)
+            }
         };
+    }
+
+    private describeStatusCode(statusCode: number | 'default'): string {
+        if (statusCode === 'default') return 'Default response';
+        const name = HttpStatusCode[statusCode] as string | undefined;
+        return name ? name.replace(/([a-z])([A-Z])/g, '$1 $2') : `Response ${statusCode}`;
+    }
+
+    private generateOpenApiObjectFromMetadata(metadata: OpenApiPropertyMetadata | OpenApiResponseMetadata | OpenApiObjectMetadata): any {
+        const schema = this.generateSchemaWithoutNullable(metadata);
+        return metadata.nullable ? this.makeNullable(schema) : schema;
+    }
+
+    private generateSchemaWithoutNullable(metadata: OpenApiPropertyMetadata | OpenApiResponseMetadata | OpenApiObjectMetadata): any {
+        const composition = this.generateComposition(metadata);
+        if (composition) return composition;
+        if (metadata.enum !== undefined) return this.generateEnum(metadata);
+        if (metadata.type === 'object') return this.generateMap(metadata as any);
+        if (metadata.type === 'array') {
+            const items = (metadata as ArrayApiObjectMetadata).items ?? [];
+            return {
+                type: 'array',
+                description: metadata.description,
+                items:
+                    items.length > 0
+                        ? items.length === 1
+                            ? this.generateOpenApiObjectFromMetadata(items[0])
+                            : { oneOf: items.map((item) => this.generateOpenApiObjectFromMetadata(item)) }
+                        : undefined,
+                example: metadata.example,
+                default: (metadata as ArrayApiObjectMetadata).default,
+                minItems: (metadata as ArrayApiObjectMetadata).minItems,
+                maxItems: (metadata as ArrayApiObjectMetadata).maxItems,
+                uniqueItems: (metadata as ArrayApiObjectMetadata).uniqueItems
+            };
+        }
+
+        if (!this.isPrimitiveType(metadata.type)) {
+            return {
+                $ref: this.generateReferenceForSchema(metadata.type as ClassType)
+            };
+        }
+
+        const { target, propertyKey, name, required, nullable, statusCode, examples, discriminator, ...rest } = metadata as any;
+        return this.normalizeExclusiveBounds(rest);
+    }
+
+    private normalizeExclusiveBounds(schema: any): any {
+        const result = { ...schema };
+        for (const [exclusiveKey, limitKey] of [
+            ['exclusiveMinimum', 'minimum'],
+            ['exclusiveMaximum', 'maximum']
+        ]) {
+            if (typeof result[exclusiveKey] !== 'boolean') continue;
+            if (result[exclusiveKey] && result[limitKey] !== undefined) {
+                result[exclusiveKey] = result[limitKey];
+                delete result[limitKey];
+            } else delete result[exclusiveKey];
+        }
+        return result;
+    }
+
+    private makeNullable(schema: any): any {
+        if (schema.$ref) return { anyOf: [schema, { type: 'null' }] };
+        const nullable = { ...schema, type: [schema.type, 'null'] };
+        if (Array.isArray(schema.enum) && !schema.enum.includes(null)) nullable.enum = [...schema.enum, null];
+        return nullable;
     }
 
     private transformPathToOpenApiFormat(path: string): string {
         return path.replace(/:([a-zA-Z0-9_]+)/g, '{$1}');
     }
 
+    /**
+     * Returns the OpenAPI format implied by the TypeScript type of a property or a parameter: `date-time` for `Date`.
+     * @param target The class of the property or method.
+     * @param propertyKey The name of the property or method.
+     * @param parameterIndex The index of the parameter, for the parameters of a method.
+     * @returns The format, or `undefined` when the type does not imply one.
+     */
+    public static extractFormatFromMetadata(target: ClassType, propertyKey: string | symbol, parameterIndex?: number): string | undefined {
+        const type =
+            parameterIndex !== undefined
+                ? Metadata.get<unknown[]>(MetadataKeys.DESIGN_PARAM_TYPES, target.prototype, propertyKey, false)?.[parameterIndex]
+                : Metadata.get<unknown>(MetadataKeys.DESIGN_TYPE, target.prototype, propertyKey, false);
+        return type === Date ? 'date-time' : undefined;
+    }
+
+    /**
+     * Returns the OpenAPI type of a property or a parameter from its TypeScript type.
+     * @param target The class of the property or method.
+     * @param propertyKey The name of the property or method.
+     * @param parameterIndex The index of the parameter, for the parameters of a method.
+     * @returns The primitive OpenAPI type, or the class for the other types.
+     */
     public static extractTypeFromMetadata(
         target: ClassType,
         propertyKey: string | symbol,
@@ -410,7 +497,11 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     }
 
     private generateOperationId(target: ClassType, propertyKey: string | symbol): string {
-        return `${target.name.toLocaleLowerCase().replace(/controller/i, '')}-${propertyKey.toString().toLocaleLowerCase()}`;
+        const baseOperationId = `${target.name.toLocaleLowerCase().replace(/controller/i, '')}-${propertyKey.toString().toLocaleLowerCase()}`;
+        let operationId = baseOperationId;
+        for (let suffix = 2; this.operationIds.has(operationId); suffix++) operationId = `${baseOperationId}-${suffix}`;
+        this.operationIds.add(operationId);
+        return operationId;
     }
 
     private generateReferenceForSchema(schema: ClassType): string {

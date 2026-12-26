@@ -267,7 +267,8 @@ describe('OpenApiDocumentGenerator (type inference)', () => {
             404: { description: 'Not found' },
             200: { description: 'Ok', content: { 'application/json': { schema: { type: 'number' } } } }
         });
-        expect(paths['/later'].get.responses).toBeUndefined();
+        // A promise has no type to infer: the route keeps the default success response.
+        expect(paths['/later'].get.responses).toEqual({ 200: { description: 'Ok' } });
     });
 
     it('should document object, array and date query parameters', () => {
