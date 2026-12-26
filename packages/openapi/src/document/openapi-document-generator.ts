@@ -9,6 +9,7 @@ import { ArrayApiObjectMetadata, OpenApiObjectMetadata } from '../metadata/opena
 import { Inject, Injectable } from '@axisparkjs/di';
 import { OPENAPI_OPTIONS } from '../di';
 import { ParameterGenerator } from '@axisparkjs/engine';
+import { OpenApiSecurityGenerator } from './openapi-security-generator';
 
 /**
  * A generator for creating OpenAPI 3.1 document definitions based on route definitions and metadata.
@@ -20,11 +21,14 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     private schemasAlreadyGenerated = new Set<ClassType>();
     private operationIds = new Set<string>();
     private routes: RouteDefinition[];
+    private readonly securityGenerator: OpenApiSecurityGenerator;
 
     constructor(
         @Inject(OPENAPI_OPTIONS) private readonly options: OpenApiPluginOptions,
         private readonly parameterGenerator: ParameterGenerator
-    ) {}
+    ) {
+        this.securityGenerator = new OpenApiSecurityGenerator(options);
+    }
 
     /**
      * Generates an OpenAPI document definition based on the provided route definitions.
@@ -53,7 +57,8 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
             webhooks: undefined,
             paths: this.generatePaths(),
             components: {
-                schemas: this.generateSchemas()
+                schemas: this.generateSchemas(),
+                securitySchemes: this.securityGenerator.generateSchemes()
             }
         };
         return new OpenApiDocumentDefinition(data);
@@ -111,9 +116,12 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
             if (!acc[openApiPath]) acc[openApiPath] = {};
             if (acc[openApiPath][httpMethod]) return acc;
 
+            const security = this.isSpecialCaseRoute(route) ? { security: undefined, responses: {} } : this.securityGenerator.generate(route);
+            const responses = this.isSpecialCaseRoute(route) ? this.generateSpecialCaseResponses(route) : this.generateResponses(route);
             acc[openApiPath][httpMethod] = {
                 operationId: this.generateOperationId(target, propertyKey),
-                responses: this.isSpecialCaseRoute(route) ? this.generateSpecialCaseResponses(route) : this.generateResponses(route),
+                responses: Object.keys(security.responses).length > 0 ? { ...security.responses, ...responses } : responses,
+                security: security.security,
                 parameters: this.generateParameters(route),
                 requestBody: this.generateRequestBody(route),
                 summary: `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`

@@ -21,6 +21,12 @@ jest.mock('@axisparkjs/common', () => ({
 }));
 
 jest.mock('./openapi-document-definition');
+jest.mock('./openapi-security-generator', () => ({
+    OpenApiSecurityGenerator: jest.fn().mockImplementation(() => ({
+        generate: jest.fn().mockReturnValue({ security: undefined, responses: {} }),
+        generateSchemes: jest.fn().mockReturnValue(undefined)
+    }))
+}));
 
 describe('OpenApiDocumentGenerator', () => {
     const options: OpenApiPluginOptions = {
@@ -65,7 +71,8 @@ describe('OpenApiDocumentGenerator', () => {
                 webhooks: undefined,
                 paths: {},
                 components: {
-                    schemas: {}
+                    schemas: {},
+                    securitySchemes: undefined
                 }
             });
 
