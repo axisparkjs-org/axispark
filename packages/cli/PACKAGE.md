@@ -11,6 +11,7 @@ The complete guide is in the [CLI documentation](https://axisparkjs.com/docs/get
 - Aligns every `@axisparkjs/*` dependency of the generated project with the CLI version.
 - Optionally installs the project dependencies with npm.
 - Provides the `axispark build` command to compile a project and generate its module manifest, which makes the application start faster.
+- Provides the `axispark openapi` command to write the OpenAPI document of an application without starting its server.
 
 ## Install and use
 
@@ -46,3 +47,18 @@ npx axispark build
 | `-p, --project <tsconfig>` | tsconfig used to compile. Defaults to `tsconfig.build.json`, then `tsconfig.json`. |
 | `--out-dir <dir>` | Output folder where the manifest is written, i.e. the `basePath` of the built app. It does not change where `tsc` writes the files. Defaults to the `outDir` of the tsconfig. |
 | `--no-manifest` | Compile only, without generating the manifest. The manifest of a previous build is removed. |
+
+## Generate the OpenAPI document
+
+`axispark openapi` loads the module that creates the application, initializes it without listening on a port, and writes the document of the `OpenApiPlugin` of `@axisparkjs/openapi`. Use it to generate clients or to compare the document in CI. A `.ts` entry is compiled with the `ts-node` of the project.
+
+```bash
+npx axispark openapi --entry src/app.ts --output openapi.json
+```
+
+| Option | Description |
+| --- | --- |
+| `-e, --entry <file>` | Module that creates the application. Defaults to `src/app.ts`. |
+| `-o, --output <file>` | File to write: YAML for `.yaml` and `.yml`, JSON otherwise. Defaults to `openapi.json`. |
+| `--export <name>` | Name of the export of the module with the application, or the default export. Defaults to `app`. |
+| `--format <format>` | `json` or `yaml`, instead of the format of the extension. |

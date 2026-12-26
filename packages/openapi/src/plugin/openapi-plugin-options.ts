@@ -64,6 +64,16 @@ export interface OpenApiPluginOptions extends PluginOptions {
      */
     exposeYaml?: boolean;
     /**
+     * Writes the document to files when the plugin is registered, for example only in development: a path (`.yaml` or `.yml` for YAML,
+     * JSON otherwise) or one path per format. The paths are relative to the current working directory.
+     */
+    outputFile?: string | { json?: string; yaml?: string };
+    /**
+     * Changes the generated document before it is served or written: add vendor extensions or paths, sort, etc. It receives the document
+     * as an object and returns the document to use.
+     */
+    transformDocument?: (document: Record<string, any>) => Record<string, any>;
+    /**
      * If false, the plugin does not generate the document and serves no route, for example in production. Defaults to `true`.
      */
     enabled?: boolean;

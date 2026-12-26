@@ -1,7 +1,7 @@
 import { AxiSparkContext, Plugin } from '@axisparkjs/core';
 import { Logger } from '@axisparkjs/logger';
 import { OpenApiPluginOptions } from './openapi-plugin-options';
-import { OPENAPI_LOGGER, OPENAPI_OPTIONS } from '../di';
+import { OPENAPI_DOCUMENT, OPENAPI_LOGGER, OPENAPI_OPTIONS } from '../di';
 import { HttpPlugin } from '@axisparkjs/http';
 import { HttpPluginOptions } from '@axisparkjs/http';
 import { HTTP_OPTIONS } from '@axisparkjs/http';
@@ -158,7 +158,27 @@ export class OpenApiPlugin extends Plugin {
 
     private async generateDocument(): Promise<void> {
         const openApiDocumentGenerator = await this.injector.get(OpenApiDocumentGenerator);
-        this.document = openApiDocumentGenerator.generate(this.httpAdapter.getRegisteredRoutes());
+        const document = openApiDocumentGenerator.generate(this.httpAdapter.getRegisteredRoutes());
+        const transform = this.options.transformDocument;
+        this.document = transform ? new OpenApiDocumentDefinition(transform(document.toObject() as Record<string, any>)) : document;
+        this.context.container.bind({ token: OPENAPI_DOCUMENT, useValue: this.document });
+        await this.writeOutputFiles();
+    }
+
+    private async writeOutputFiles(): Promise<void> {
+        const outputFile = this.options.outputFile;
+        if (!outputFile) return;
+        const files: [string, 'json' | 'yaml' | undefined][] =
+            typeof outputFile === 'string'
+                ? [[outputFile, undefined]]
+                : [
+                      [outputFile.json, 'json'],
+                      [outputFile.yaml, 'yaml']
+                  ].filter((file): file is [string, 'json' | 'yaml'] => file[0] !== undefined);
+        for (const [path, format] of files) {
+            await this.document.writeToFile(path, format);
+            await this.logger.info(`OpenAPI document written to ${path}`);
+        }
     }
 
     async onStart(): Promise<void> {
