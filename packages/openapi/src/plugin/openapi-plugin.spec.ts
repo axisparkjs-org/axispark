@@ -351,7 +351,7 @@ describe('OpenApiPlugin', () => {
                 })
             );
 
-            expect((plugin as any).docsUrls.yamlUrl).toBe('/api/docs/openapi.yml');
+            expect((plugin as any).docsUrls.yamlUrl).toBe('/api/docs/openapi.yaml');
         });
 
         it('should use an empty docs URL when docsUrl is undefined', async () => {

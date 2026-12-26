@@ -47,7 +47,12 @@ app.use(
                 description: 'Find more info here',
                 url: 'https://example.com'
             }
-        }
+        },
+        securitySchemes: {
+            bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+            apiKey: { type: 'apiKey', in: 'header', name: 'X-API-Key' }
+        },
+        defaultSecurity: [{ bearer: [] }]
     })
 );
 app.use(

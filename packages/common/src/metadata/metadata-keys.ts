@@ -45,6 +45,7 @@ export const MetadataKeys = {
     OPENAPI_RESPONSE: new MetadataKey('openapi-response'),
     OPENAPI_SCHEMA: new MetadataKey('openapi-schema'),
     OPENAPI_PROPERTY: new MetadataKey('openapi-property'),
+    OPENAPI_SECURITY: new MetadataKey('openapi-security'),
 
     /* WebSockets */
     WEBSOCKET: new MetadataKey('websocket'),
