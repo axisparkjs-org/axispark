@@ -1,7 +1,7 @@
 import { Generator, Metadata, MetadataKeys, ClassType } from '@axisparkjs/common';
 import { OpenApiDocumentDefinition } from './openapi-document-definition';
 import { OpenApiPluginOptions } from '../plugin/openapi-plugin-options';
-import { defaultStatusCode, HttpCodeMetadata, HttpStatusCode, RouteDefinition } from '@axisparkjs/http';
+import { defaultStatusCode, HTTP_OPTIONS, HttpCodeMetadata, HttpPluginOptions, HttpStatusCode, RouteDefinition } from '@axisparkjs/http';
 import { OpenApiResponseMetadata } from '../metadata/openapi-response-metadata';
 import { OpenApiSchemaMetadata } from '../metadata/openapi-schema-metadata';
 import { OpenApiPropertyMetadata } from '../metadata/openapi-property-metadata';
@@ -9,6 +9,7 @@ import { ArrayApiObjectMetadata, OpenApiObjectMetadata } from '../metadata/opena
 import { Inject, Injectable } from '@axisparkjs/di';
 import { OPENAPI_OPTIONS } from '../di';
 import { ParameterGenerator } from '@axisparkjs/engine';
+import { OpenApiFrameworkMetadataGenerator, OpenApiVersionParameter } from './openapi-framework-metadata-generator';
 import { OpenApiSecurityGenerator } from './openapi-security-generator';
 
 /**
@@ -21,12 +22,15 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     private schemasAlreadyGenerated = new Set<ClassType>();
     private operationIds = new Set<string>();
     private routes: RouteDefinition[];
+    private readonly frameworkGenerator: OpenApiFrameworkMetadataGenerator;
     private readonly securityGenerator: OpenApiSecurityGenerator;
 
     constructor(
         @Inject(OPENAPI_OPTIONS) private readonly options: OpenApiPluginOptions,
-        private readonly parameterGenerator: ParameterGenerator
+        private readonly parameterGenerator: ParameterGenerator,
+        @Inject(HTTP_OPTIONS) httpOptions?: HttpPluginOptions
     ) {
+        this.frameworkGenerator = new OpenApiFrameworkMetadataGenerator(options, httpOptions);
         this.securityGenerator = new OpenApiSecurityGenerator(options);
     }
 
@@ -111,24 +115,47 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     private generatePaths() {
         return this.routes.reduce((acc, route) => {
             const { path, httpMethod, target, propertyKey } = route;
-            const openApiPath = this.transformPathToOpenApiFormat(path);
+            const versionedPaths = this.isSpecialCaseRoute(route)
+                ? [{ path: this.transformPathToOpenApiFormat(path) }]
+                : this.frameworkGenerator.generatePaths(route, this.transformPathToOpenApiFormat(path));
 
-            if (!acc[openApiPath]) acc[openApiPath] = {};
-            if (acc[openApiPath][httpMethod]) return acc;
+            for (const { path: openApiPath, versionParameter } of versionedPaths) {
+                if (!acc[openApiPath]) acc[openApiPath] = {};
 
-            const security = this.isSpecialCaseRoute(route) ? { security: undefined, responses: {} } : this.securityGenerator.generate(route);
-            const responses = this.isSpecialCaseRoute(route) ? this.generateSpecialCaseResponses(route) : this.generateResponses(route);
-            acc[openApiPath][httpMethod] = {
-                operationId: this.generateOperationId(target, propertyKey),
-                responses: Object.keys(security.responses).length > 0 ? { ...security.responses, ...responses } : responses,
-                security: security.security,
-                parameters: this.generateParameters(route),
-                requestBody: this.generateRequestBody(route),
-                summary: `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`
-            };
+                // The first route of a path and method wins; the next versions only add their values to the version parameter.
+                const existing = acc[openApiPath][httpMethod];
+                if (existing) {
+                    this.mergeVersionParameter(existing, versionParameter);
+                    continue;
+                }
+
+                const operationId = this.generateOperationId(target, propertyKey);
+                const security = this.isSpecialCaseRoute(route) ? { security: undefined, responses: {} } : this.securityGenerator.generate(route);
+                const responses = this.isSpecialCaseRoute(route)
+                    ? this.generateSpecialCaseResponses(route)
+                    : this.frameworkGenerator.generateResponses(route, this.generateResponses(route));
+                const parameters = this.generateParameters(route);
+                acc[openApiPath][httpMethod] = {
+                    operationId,
+                    responses: Object.keys(security.responses).length > 0 ? { ...security.responses, ...responses } : responses,
+                    security: security.security,
+                    parameters: versionParameter ? [...(parameters ?? []), versionParameter] : parameters,
+                    requestBody: this.generateRequestBody(route),
+                    summary: `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`
+                };
+            }
 
             return acc;
         }, {} as any);
+    }
+
+    private mergeVersionParameter(operation: any, versionParameter?: OpenApiVersionParameter): void {
+        if (!versionParameter?.schema.enum) return;
+        const parameter = (operation.parameters ?? []).find(
+            (item: OpenApiVersionParameter) => item.name === versionParameter.name && item.in === versionParameter.in
+        );
+        if (!parameter?.schema.enum) return;
+        parameter.schema.enum = [...new Set([...parameter.schema.enum, ...versionParameter.schema.enum])];
     }
 
     private generateParameters(route: RouteDefinition) {
@@ -154,12 +181,15 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
 
     private generateRequestBody(route: RouteDefinition) {
         const allowedParameterTypes = ['body'];
-        let parameters = this.parameterGenerator.generate(undefined, route, false);
-        parameters = parameters.filter((parameter) => allowedParameterTypes.includes(parameter.parameter));
-        if (parameters.length === 0) return undefined;
+        const allParameters = this.parameterGenerator.generate(undefined, route, false);
+        const parameters = allParameters.filter((parameter) => allowedParameterTypes.includes(parameter.parameter));
         const param = parameters[0];
+        const typeMeta = param ? OpenApiDocumentGenerator.extractTypeFromMetadata(param.target, param.propertyKey, param.parameterIndex) : undefined;
+        const bodySchema = typeMeta && !this.isPrimitiveType(typeMeta) ? { $ref: this.generateReferenceForSchema(typeMeta as ClassType) } : undefined;
 
-        const typeMeta = OpenApiDocumentGenerator.extractTypeFromMetadata(param.target, param.propertyKey, param.parameterIndex);
+        const multipart = this.frameworkGenerator.generateMultipartRequestBody(allParameters, bodySchema);
+        if (multipart) return multipart;
+        if (parameters.length === 0) return undefined;
         if (this.isPrimitiveType(typeMeta)) return;
 
         return {

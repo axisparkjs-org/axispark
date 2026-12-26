@@ -95,6 +95,24 @@ describe.each([
         );
     });
 
+    it('should document the responses and request bodies implied by the framework metadata', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
+        const json = await response.json();
+
+        expect(json.paths['/api/files'].post.responses).toEqual({
+            202: { description: 'Accepted' },
+            408: { description: 'Request Timeout' }
+        });
+        expect(json.paths['/api/files'].post.requestBody).toEqual({
+            required: true,
+            content: {
+                'multipart/form-data': {
+                    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } }
+                }
+            }
+        });
+    });
+
     it('should document the security schemes and the requirements of the secured routes', async () => {
         const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
         const json = await response.json();

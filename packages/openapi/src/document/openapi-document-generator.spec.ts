@@ -21,6 +21,14 @@ jest.mock('@axisparkjs/common', () => ({
 }));
 
 jest.mock('./openapi-document-definition');
+jest.mock('./openapi-framework-metadata-generator', () => ({
+    OpenApiFrameworkMetadataGenerator: jest.fn().mockImplementation(() => ({
+        generateResponses: jest.fn((_route, declared) => declared),
+        generateMultipartRequestBody: jest.fn().mockReturnValue(undefined),
+        generatePaths: jest.fn((_route, path) => [{ path }])
+    }))
+}));
+
 jest.mock('./openapi-security-generator', () => ({
     OpenApiSecurityGenerator: jest.fn().mockImplementation(() => ({
         generate: jest.fn().mockReturnValue({ security: undefined, responses: {} }),
