@@ -36,6 +36,7 @@
         "packages/*"
     ],
     "devDependencies": {
+        "@apidevtools/swagger-parser": "^13.1.0",
         "@changesets/cli": "^3.2.0",
         "@eslint/js": "^10.0.1",
         "@modelcontextprotocol/client": "^2.6.0",

@@ -449,7 +449,8 @@ describe('OpenApiResponse', () => {
 
             decorator(target, propertyKey, {} as PropertyDescriptor);
 
-            expect(existingMetadata).toEqual([
+            const [, metadata] = (Metadata.define as jest.Mock).mock.calls[0];
+            expect(metadata).toEqual([
                 {
                     target,
                     propertyKey,
@@ -462,9 +463,10 @@ describe('OpenApiResponse', () => {
                     statusCode: 200
                 }
             ]);
+            expect(existingMetadata).toHaveLength(1);
         });
 
-        it('should pass the same existing array to Metadata.define', () => {
+        it('should not mutate the existing array, which can belong to a parent class', () => {
             const target = {};
             const propertyKey = 'getUsers';
 
@@ -484,7 +486,8 @@ describe('OpenApiResponse', () => {
 
             const [, metadata] = (Metadata.define as jest.Mock).mock.calls[0];
 
-            expect(metadata).toBe(existingMetadata);
+            expect(metadata).not.toBe(existingMetadata);
+            expect(existingMetadata).toEqual([{ target, propertyKey, statusCode: 401 }]);
         });
 
         it('should preserve all existing responses when appending', () => {

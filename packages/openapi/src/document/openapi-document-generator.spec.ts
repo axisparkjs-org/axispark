@@ -21,6 +21,30 @@ jest.mock('@axisparkjs/common', () => ({
 }));
 
 jest.mock('./openapi-document-definition');
+jest.mock('./openapi-operation-generator', () => ({
+    OpenApiOperationGenerator: jest.fn().mockImplementation(() => ({
+        isExcluded: jest.fn().mockReturnValue(false),
+        describe: jest.fn((_route, operationId, summary) => ({ operationId, summary })),
+        generateParameters: jest.fn((_route, inferred) => inferred),
+        generateRequestBody: jest.fn((_route, inferred) => inferred),
+        generateExamples: jest.fn().mockReturnValue(undefined)
+    }))
+}));
+
+jest.mock('./openapi-framework-metadata-generator', () => ({
+    OpenApiFrameworkMetadataGenerator: jest.fn().mockImplementation(() => ({
+        generateResponses: jest.fn((_route, declared) => declared),
+        generateMultipartRequestBody: jest.fn().mockReturnValue(undefined),
+        generatePaths: jest.fn((_route, path) => [{ path }])
+    }))
+}));
+
+jest.mock('./openapi-security-generator', () => ({
+    OpenApiSecurityGenerator: jest.fn().mockImplementation(() => ({
+        generate: jest.fn().mockReturnValue({ security: undefined, responses: {} }),
+        generateSchemes: jest.fn().mockReturnValue(undefined)
+    }))
+}));
 
 describe('OpenApiDocumentGenerator', () => {
     const options: OpenApiPluginOptions = {
@@ -63,10 +87,10 @@ describe('OpenApiDocumentGenerator', () => {
                 tags: undefined,
                 servers: undefined,
                 webhooks: undefined,
-                security: [],
                 paths: {},
                 components: {
-                    schemas: {}
+                    schemas: {},
+                    securitySchemes: undefined
                 }
             });
 
@@ -261,8 +285,7 @@ describe('OpenApiDocumentGenerator', () => {
                     example: undefined,
                     properties: {
                         name: {
-                            type: 'string',
-                            required: true
+                            type: 'string'
                         }
                     },
                     required: ['name']
@@ -478,8 +501,7 @@ describe('OpenApiDocumentGenerator', () => {
 
             expect(definition.components.schemas.User.properties).toEqual({
                 first_name: {
-                    type: 'string',
-                    required: true
+                    type: 'string'
                 }
             });
         });
@@ -612,7 +634,7 @@ describe('OpenApiDocumentGenerator', () => {
             expect(definition.paths['/test'].post.requestBody).toBeUndefined();
         });
 
-        it('should return undefined when body is primitive', () => {
+        it('should document a primitive body', () => {
             const route = {
                 path: '/test',
                 httpMethod: 'post',
@@ -641,10 +663,10 @@ describe('OpenApiDocumentGenerator', () => {
 
             const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
 
-            expect(definition.paths['/test'].post.requestBody).toBeUndefined();
+            expect(definition.paths['/test'].post.requestBody).toEqual({ required: true, content: { 'application/json': { schema: { type: 'string' } } } });
         });
 
-        it.each([String, Number, Boolean, Array])('should not generate requestBody for primitive %p', (type) => {
+        it.each([String, Number, Boolean, Array])('should document a body of primitive type %p', (type) => {
             const route = {
                 path: '/test',
                 httpMethod: 'post',
@@ -673,7 +695,10 @@ describe('OpenApiDocumentGenerator', () => {
 
             const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
 
-            expect(definition.paths['/test'].post.requestBody).toBeUndefined();
+            expect(definition.paths['/test'].post.requestBody).toEqual({
+                required: true,
+                content: { 'application/json': { schema: expect.objectContaining({ type: expect.any(String) }) } }
+            });
         });
 
         it('should generate a requestBody reference for a class', () => {
@@ -712,6 +737,7 @@ describe('OpenApiDocumentGenerator', () => {
             const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
 
             expect(definition.paths['/users'].post.requestBody).toEqual({
+                required: true,
                 content: {
                     'application/json': {
                         schema: {
@@ -773,12 +799,22 @@ describe('OpenApiDocumentGenerator', () => {
         });
     });
 
+    describe('documentation page', () => {
+        it('should document the route of the documentation page', () => {
+            generator.generate([{ path: '/docs', httpMethod: 'get', target: { name: 'OpenApiController' }, propertyKey: 'getOpenApiUi' }] as any);
+
+            const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
+
+            expect(definition.paths['/docs'].get.responses[200].content).toEqual({ 'text/html': { schema: { type: 'string' } } });
+        });
+    });
+
     describe('generateResponses', () => {
         class TestController {
             test() {}
         }
 
-        it('should return undefined when there is no response metadata', () => {
+        it('should generate the default success response when there is no response metadata', () => {
             const route = {
                 path: '/test',
                 httpMethod: 'get',
@@ -792,7 +828,7 @@ describe('OpenApiDocumentGenerator', () => {
 
             const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
 
-            expect(definition.paths['/test'].get.responses).toBeUndefined();
+            expect(definition.paths['/test'].get.responses).toEqual({ 200: { description: 'Ok' } });
         });
 
         it('should generate a response without content when no type exists', () => {
@@ -861,7 +897,6 @@ describe('OpenApiDocumentGenerator', () => {
                         'application/json': {
                             schema: {
                                 type: 'string',
-                                statusCode: 200,
                                 description: 'Success'
                             }
                         }
@@ -1837,7 +1872,8 @@ describe('OpenApiDocumentGenerator', () => {
                     name: 'param3',
                     in: 'cookie',
                     schema: {
-                        type: 'array'
+                        type: 'array',
+                        items: {}
                     },
                     required: undefined
                 }
@@ -1896,7 +1932,7 @@ describe('OpenApiDocumentGenerator', () => {
             expect(definition.paths['/second'].delete).toBeDefined();
         });
 
-        it('should overwrite the same HTTP method on the same path', () => {
+        it('should keep the first route of the same HTTP method on the same path', () => {
             generator.generate([
                 {
                     path: '/test',
@@ -1914,7 +1950,7 @@ describe('OpenApiDocumentGenerator', () => {
 
             const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
 
-            expect(definition.paths['/test'].get.operationId).toBe('test-second');
+            expect(definition.paths['/test'].get.operationId).toBe('test-first');
         });
     });
 

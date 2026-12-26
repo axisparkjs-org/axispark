@@ -14,6 +14,8 @@ import { RouteDefinition } from '@axisparkjs/http';
 import { HttpMethod } from '@axisparkjs/http';
 import { Injectable, Injector } from '@axisparkjs/di';
 import { ClassType } from '@axisparkjs/common';
+import { HttpStatusCode, RouteHandler } from '@axisparkjs/http';
+import { OpenApiUiGenerator } from '../ui/openapi-ui-generator';
 
 /**
  * A plugin for integrating OpenAPI documentation into the application.
@@ -27,6 +29,7 @@ export class OpenApiPlugin extends Plugin {
     private httpOptions: HttpPluginOptions;
     private httpAdapter: HttpAdapter;
     private docsUrls: { jsonUrl: string; yamlUrl: string };
+    private uiUrl: string;
     private document: OpenApiDocumentDefinition;
 
     constructor(
@@ -45,6 +48,10 @@ export class OpenApiPlugin extends Plugin {
         this.httpAdapter = await this.injector.get(HTTP_ADAPTER);
 
         this.registerContainerBindings();
+        if (this.options.enabled === false) {
+            await this.logger.info(`Plugin registered, but disabled: the OpenAPI documentation is not served`);
+            return;
+        }
         this.generateDocsUrl();
         this.configureRoutes();
         await this.generateDocument();
@@ -60,8 +67,10 @@ export class OpenApiPlugin extends Plugin {
     private generateDocsUrl(): void {
         let basePath = this.options.globalPrefix ? this.httpOptions.basePath : '';
         let docsUrl = this.options.docsUrl ?? '';
-        let yamlDocumentUrl = this.options.yamlDocumentUrl ?? 'openapi.yml';
+        let yamlDocumentUrl = this.options.yamlDocumentUrl ?? 'openapi.yaml';
         let jsonDocumentUrl = this.options.jsonDocumentUrl ?? 'openapi.json';
+        let uiUrl = this.options.uiUrl ?? 'docs';
+        uiUrl = uiUrl.startsWith('/') ? uiUrl : `/${uiUrl}`;
         basePath = basePath.startsWith('/') ? basePath : `/${basePath}`;
         docsUrl = docsUrl.startsWith('/') ? docsUrl : `/${docsUrl}`;
         yamlDocumentUrl = yamlDocumentUrl.startsWith('/') ? yamlDocumentUrl : `/${yamlDocumentUrl}`;
@@ -71,6 +80,7 @@ export class OpenApiPlugin extends Plugin {
             jsonUrl: `${basePath}${docsUrl}${jsonDocumentUrl}`.replace(/\/+/g, '/').replace(/\/$/, '') || '/',
             yamlUrl: `${basePath}${docsUrl}${yamlDocumentUrl}`.replace(/\/+/g, '/').replace(/\/$/, '') || '/'
         };
+        this.uiUrl = `${basePath}${docsUrl}${uiUrl}`.replace(/\/+/g, '/').replace(/\/$/, '') || '/';
         this.docsUrls = urls;
     }
 
@@ -85,9 +95,9 @@ export class OpenApiPlugin extends Plugin {
                     this.docsUrls.jsonUrl,
                     ['*'],
                     ['*'],
-                    async (context) => {
+                    this.secure(async (context) => {
                         context.response.json(this.document.toObject());
-                    }
+                    })
                 )
             );
 
@@ -100,13 +110,50 @@ export class OpenApiPlugin extends Plugin {
                     this.docsUrls.yamlUrl,
                     ['*'],
                     ['*'],
-                    async (context) => {
+                    this.secure(async (context) => {
                         context.response.header('Content-Type', 'text/yaml').send(this.document.toYaml());
-                    }
+                    })
                 )
             );
 
+        if (this.options.ui) {
+            const html = this.generateUiPage();
+            routes.push(
+                new RouteDefinition(
+                    { name: 'OpenApiController' } as ClassType,
+                    'getOpenApiUi',
+                    HttpMethod.Get,
+                    this.uiUrl,
+                    ['*'],
+                    ['*'],
+                    this.secure(async (context) => {
+                        context.response.header('Content-Type', 'text/html; charset=utf-8').send(html);
+                    })
+                )
+            );
+        }
+
         this.httpAdapter.registerRoutes(routes);
+    }
+
+    private generateUiPage(): string {
+        const documentUrl = this.options.exposeJson ? this.docsUrls.jsonUrl : this.docsUrls.yamlUrl;
+        return new OpenApiUiGenerator().generate({
+            ui: this.options.ui as Exclude<OpenApiPluginOptions['ui'], false | undefined>,
+            title: this.options.info.title,
+            documentUrl,
+            uiOptions: this.options.uiOptions,
+            uiAssetsUrl: this.options.uiAssetsUrl
+        });
+    }
+
+    private secure(handler: RouteHandler): RouteHandler {
+        const secured = this.options.secured;
+        if (!secured) return handler;
+        return async (context) => {
+            if (await secured(context)) return handler(context);
+            context.response.status(HttpStatusCode.Unauthorized).json({ message: 'Unauthorized' });
+        };
     }
 
     private async generateDocument(): Promise<void> {
@@ -135,9 +182,11 @@ export class OpenApiPlugin extends Plugin {
     }
 
     async onStart(): Promise<void> {
+        if (this.options.enabled === false) return;
         await this.logger.info(`Plugin started. OpenAPI documentation available`);
         await this.logger.info(`JSON: ${this.options.exposeJson ? this.docsUrls.jsonUrl : 'Not exposed'}`);
         await this.logger.info(`YAML: ${this.options.exposeYaml ? this.docsUrls.yamlUrl : 'Not exposed'}`);
+        if (this.options.ui) await this.logger.info(`UI (${this.options.ui}): ${this.uiUrl}`);
     }
 
     async onStop(): Promise<void> {
