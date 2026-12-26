@@ -17,6 +17,11 @@ export class TodoExtra {
     completed: boolean;
 }
 
+export enum TodoPriority {
+    Low = 'low',
+    High = 'high'
+}
+
 @OpenApiSchema()
 export class Todo {
     @OpenApiProperty()
@@ -35,4 +40,7 @@ export class Todo {
 
     @OpenApiProperty()
     todo?: TodoExtra;
+
+    @OpenApiProperty({ enum: TodoPriority, enumName: 'TodoPriority', description: 'The priority of the task' })
+    priority?: TodoPriority;
 }

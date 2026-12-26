@@ -62,6 +62,11 @@ export interface OpenApiPluginOptions extends PluginOptions {
      */
     exposeYaml?: boolean;
     /**
+     * How a schema class that extends another schema class is documented. `allOf`: with `allOf`, a `$ref` to the schema of the parent class
+     * and its own properties. `flatten`: with every property, its own and the inherited ones. Defaults to `allOf`.
+     */
+    inheritance?: 'allOf' | 'flatten';
+    /**
      * If true, the operations without a summary of `@OpenApiOperation()` get a generated one: `<METHOD> <path> <Class>.<method>`. If false,
      * they have no summary. Defaults to `true`.
      */

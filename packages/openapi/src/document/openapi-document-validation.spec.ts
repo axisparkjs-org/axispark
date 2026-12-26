@@ -142,7 +142,9 @@ describe('OpenApiDocumentGenerator (OpenAPI 3.1 documents)', () => {
 
         expect(second).toEqual(first);
         expect(Object.keys(second.components.schemas).sort()).toEqual(['Child', 'Measure', 'Parent']);
-        expect(second.components.schemas.Child.properties).toHaveProperty('custom');
+        // The subclass references its parent with allOf, which keeps the custom name of the inherited property.
+        expect(second.components.schemas.Parent.properties).toHaveProperty('custom');
+        expect(second.components.schemas.Child.allOf[0]).toEqual({ $ref: '#/components/schemas/Parent' });
     });
 
     it('should generate unique operation ids', () => {
