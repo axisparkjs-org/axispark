@@ -2,7 +2,9 @@ import { ClassType } from '@axisparkjs/common';
 
 export interface BaseOpenApiObjectMetadata {
     description?: string;
+    /** Whether the property is required. It is documented in the `required` list of the object that contains the property. */
     required?: boolean;
+    /** Whether the value can be `null`. It is documented as `type: [<type>, 'null']`, or as `anyOf` with a `null` schema for references. */
     nullable?: boolean;
 }
 
@@ -22,9 +24,15 @@ export interface NumberApiObjectMetadata extends BaseOpenApiObjectMetadata {
     example?: number;
     default?: number;
     minimum?: number;
-    exclusiveMinimum?: boolean;
+    /**
+     * The exclusive lower limit of the value. A `boolean` is the OpenAPI 3.0 form: `true` turns `minimum` into the exclusive limit.
+     */
+    exclusiveMinimum?: number | boolean;
     maximum?: number;
-    exclusiveMaximum?: boolean;
+    /**
+     * The exclusive upper limit of the value. A `boolean` is the OpenAPI 3.0 form: `true` turns `maximum` into the exclusive limit.
+     */
+    exclusiveMaximum?: number | boolean;
 }
 
 export interface BooleanApiObjectMetadata extends BaseOpenApiObjectMetadata {
