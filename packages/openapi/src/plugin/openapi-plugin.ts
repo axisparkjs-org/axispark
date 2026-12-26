@@ -60,7 +60,7 @@ export class OpenApiPlugin extends Plugin {
     private generateDocsUrl(): void {
         let basePath = this.options.globalPrefix ? this.httpOptions.basePath : '';
         let docsUrl = this.options.docsUrl ?? '';
-        let yamlDocumentUrl = this.options.yamlDocumentUrl ?? 'openapi.yml';
+        let yamlDocumentUrl = this.options.yamlDocumentUrl ?? 'openapi.yaml';
         let jsonDocumentUrl = this.options.jsonDocumentUrl ?? 'openapi.json';
         basePath = basePath.startsWith('/') ? basePath : `/${basePath}`;
         docsUrl = docsUrl.startsWith('/') ? docsUrl : `/${docsUrl}`;

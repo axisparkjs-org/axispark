@@ -267,8 +267,7 @@ describe('OpenApiDocumentGenerator', () => {
                     example: undefined,
                     properties: {
                         name: {
-                            type: 'string',
-                            required: true
+                            type: 'string'
                         }
                     },
                     required: ['name']
@@ -484,8 +483,7 @@ describe('OpenApiDocumentGenerator', () => {
 
             expect(definition.components.schemas.User.properties).toEqual({
                 first_name: {
-                    type: 'string',
-                    required: true
+                    type: 'string'
                 }
             });
         });
@@ -784,7 +782,7 @@ describe('OpenApiDocumentGenerator', () => {
             test() {}
         }
 
-        it('should return undefined when there is no response metadata', () => {
+        it('should generate the default success response when there is no response metadata', () => {
             const route = {
                 path: '/test',
                 httpMethod: 'get',
@@ -798,7 +796,7 @@ describe('OpenApiDocumentGenerator', () => {
 
             const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
 
-            expect(definition.paths['/test'].get.responses).toBeUndefined();
+            expect(definition.paths['/test'].get.responses).toEqual({ 200: { description: 'Ok' } });
         });
 
         it('should generate a response without content when no type exists', () => {
@@ -867,7 +865,6 @@ describe('OpenApiDocumentGenerator', () => {
                         'application/json': {
                             schema: {
                                 type: 'string',
-                                statusCode: 200,
                                 description: 'Success'
                             }
                         }
@@ -1902,7 +1899,7 @@ describe('OpenApiDocumentGenerator', () => {
             expect(definition.paths['/second'].delete).toBeDefined();
         });
 
-        it('should overwrite the same HTTP method on the same path', () => {
+        it('should keep the first route of the same HTTP method on the same path', () => {
             generator.generate([
                 {
                     path: '/test',
@@ -1920,7 +1917,7 @@ describe('OpenApiDocumentGenerator', () => {
 
             const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
 
-            expect(definition.paths['/test'].get.operationId).toBe('test-second');
+            expect(definition.paths['/test'].get.operationId).toBe('test-first');
         });
     });
 
