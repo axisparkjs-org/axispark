@@ -1,4 +1,6 @@
 import { PluginOptions } from '@axisparkjs/core';
+import { HttpContext } from '@axisparkjs/http';
+import { OpenApiUi } from '../ui/openapi-ui';
 import { OpenApiSecurityRequirement, OpenApiSecurityScheme } from '../types/openapi-security-scheme';
 
 /**
@@ -61,6 +63,32 @@ export interface OpenApiPluginOptions extends PluginOptions {
      * If true, the OpenAPI plugin will expose the YAML document as a REST endpoint.
      */
     exposeYaml?: boolean;
+    /**
+     * If false, the plugin does not generate the document and serves no route, for example in production. Defaults to `true`.
+     */
+    enabled?: boolean;
+    /**
+     * Allows a request to the documentation routes (the documents and the UI). A request that is not allowed gets a `401` response.
+     * By default, every request is allowed.
+     */
+    secured?: (context: Pick<HttpContext, 'request' | 'response' | 'session'>) => boolean | Promise<boolean>;
+    /**
+     * The tool of the documentation page: `swagger` (Swagger UI), `scalar` or `redoc`. `false`, the default, serves no page.
+     */
+    ui?: OpenApiUi | false;
+    /**
+     * Url path of the documentation page, after `docsUrl`. Defaults to `docs`.
+     */
+    uiUrl?: string;
+    /**
+     * Options passed to the tool of the documentation page, for example `{ docExpansion: 'none' }` for Swagger UI.
+     */
+    uiOptions?: Record<string, unknown>;
+    /**
+     * The base URL of self-hosted assets of the tool, instead of the CDN. It must serve `swagger-ui.css` and `swagger-ui-bundle.js`
+     * (Swagger UI), `standalone.js` (Scalar) or `redoc.standalone.js` (Redoc).
+     */
+    uiAssetsUrl?: string;
     /**
      * How a schema class that extends another schema class is documented. `allOf`: with `allOf`, a `$ref` to the schema of the parent class
      * and its own properties. `flatten`: with every property, its own and the inherited ones. Defaults to `allOf`.

@@ -48,6 +48,7 @@ app.use(
                 url: 'https://example.com'
             }
         },
+        ui: 'scalar',
         securitySchemes: {
             bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
             apiKey: { type: 'apiKey', in: 'header', name: 'X-API-Key' }

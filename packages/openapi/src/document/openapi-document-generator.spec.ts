@@ -799,6 +799,16 @@ describe('OpenApiDocumentGenerator', () => {
         });
     });
 
+    describe('documentation page', () => {
+        it('should document the route of the documentation page', () => {
+            generator.generate([{ path: '/docs', httpMethod: 'get', target: { name: 'OpenApiController' }, propertyKey: 'getOpenApiUi' }] as any);
+
+            const definition = (OpenApiDocumentDefinition as jest.Mock).mock.calls[0][0];
+
+            expect(definition.paths['/docs'].get.responses[200].content).toEqual({ 'text/html': { schema: { type: 'string' } } });
+        });
+    });
+
     describe('generateResponses', () => {
         class TestController {
             test() {}

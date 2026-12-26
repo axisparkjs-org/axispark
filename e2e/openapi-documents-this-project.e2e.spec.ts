@@ -95,6 +95,16 @@ describe.each([
         );
     });
 
+    it('should serve the documentation page', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/docs`);
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get('content-type')).toContain('text/html');
+        const html = await response.text();
+        expect(html).toContain('<title>OpenApi Documents This Project</title>');
+        expect(html).toContain('"url":"/api/openapi.json"');
+    });
+
     it('should document the enums as reusable schemas', async () => {
         const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
         const json = await response.json();

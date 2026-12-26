@@ -13,6 +13,7 @@ The complete guide is in the [OpenApi Plugin documentation](https://axisparkjs.c
 - Documents what the framework metadata implies: `@HttpCode()`, rate limits (`429`), timeouts (`408`), `@CacheVary()`, uploaded files (`multipart/form-data`) and route versions.
 - Documents the security schemes of the `securitySchemes` option and the security requirements of the routes protected with `@Secured()`, which `@OpenApiSecurity()` overrides.
 - Serves the document as JSON (`openapi.json`) and YAML (`openapi.yaml`) under the HTTP plugin `basePath`.
+- Serves a documentation page with Swagger UI, Scalar or Redoc (`ui` option), and protects or disables the documentation routes (`secured` and `enabled` options).
 
 ## Install and register
 
@@ -52,4 +53,4 @@ export class TodoController {
 }
 ```
 
-The document is available at `http://localhost:3000/api/openapi.json`.
+The document is available at `http://localhost:3000/api/openapi.json`. Add `ui: 'scalar'` to the options to browse it at `http://localhost:3000/api/docs`.
