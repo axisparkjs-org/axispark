@@ -95,6 +95,25 @@ describe.each([
         );
     });
 
+    it('should document the operations with the operation decorators', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
+        const json = await response.json();
+
+        expect(json.paths['/api/todos'].get).toEqual(
+            expect.objectContaining({ summary: 'List the todos', description: 'Returns every todo, in creation order.', tags: ['todos'] })
+        );
+        expect(json.paths['/api/todos/{index}'].get.parameters).toContainEqual(
+            expect.objectContaining({
+                name: 'index',
+                in: 'path',
+                required: true,
+                description: 'The position of the todo',
+                schema: { type: 'integer', minimum: 0 }
+            })
+        );
+        expect(json.paths['/api/todos/internal']).toBeUndefined();
+    });
+
     it('should document the responses and request bodies implied by the framework metadata', async () => {
         const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
         const json = await response.json();

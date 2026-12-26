@@ -10,6 +10,7 @@ import { Inject, Injectable } from '@axisparkjs/di';
 import { OPENAPI_OPTIONS } from '../di';
 import { ParameterGenerator } from '@axisparkjs/engine';
 import { OpenApiFrameworkMetadataGenerator, OpenApiVersionParameter } from './openapi-framework-metadata-generator';
+import { OpenApiOperationGenerator } from './openapi-operation-generator';
 import { OpenApiSecurityGenerator } from './openapi-security-generator';
 
 /**
@@ -23,6 +24,7 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     private operationIds = new Set<string>();
     private routes: RouteDefinition[];
     private readonly frameworkGenerator: OpenApiFrameworkMetadataGenerator;
+    private readonly operationGenerator: OpenApiOperationGenerator;
     private readonly securityGenerator: OpenApiSecurityGenerator;
 
     constructor(
@@ -31,6 +33,7 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
         @Inject(HTTP_OPTIONS) httpOptions?: HttpPluginOptions
     ) {
         this.frameworkGenerator = new OpenApiFrameworkMetadataGenerator(options, httpOptions);
+        this.operationGenerator = new OpenApiOperationGenerator(options);
         this.securityGenerator = new OpenApiSecurityGenerator(options);
     }
 
@@ -115,6 +118,7 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
     private generatePaths() {
         return this.routes.reduce((acc, route) => {
             const { path, httpMethod, target, propertyKey } = route;
+            if (!this.isSpecialCaseRoute(route) && this.operationGenerator.isExcluded(route)) return acc;
             const versionedPaths = this.isSpecialCaseRoute(route)
                 ? [{ path: this.transformPathToOpenApiFormat(path) }]
                 : this.frameworkGenerator.generatePaths(route, this.transformPathToOpenApiFormat(path));
@@ -130,18 +134,29 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
                 }
 
                 const operationId = this.generateOperationId(target, propertyKey);
-                const security = this.isSpecialCaseRoute(route) ? { security: undefined, responses: {} } : this.securityGenerator.generate(route);
-                const responses = this.isSpecialCaseRoute(route)
-                    ? this.generateSpecialCaseResponses(route)
-                    : this.frameworkGenerator.generateResponses(route, this.generateResponses(route));
-                const parameters = this.generateParameters(route);
+                const summary = `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`;
+                if (this.isSpecialCaseRoute(route)) {
+                    acc[openApiPath][httpMethod] = { operationId, responses: this.generateSpecialCaseResponses(route), summary };
+                    continue;
+                }
+
+                const security = this.securityGenerator.generate(route);
+                const responses = this.frameworkGenerator.generateResponses(route, this.generateResponses(route));
+                const schemaFactory = (metadata: any) => this.generateOpenApiObjectFromMetadata(metadata);
+                const description = this.operationGenerator.describe(route, operationId, summary);
+                const parameters = this.operationGenerator.generateParameters(route, this.generateParameters(route), schemaFactory);
+                const requestBody = this.operationGenerator.generateRequestBody(route, this.generateRequestBody(route), schemaFactory);
                 acc[openApiPath][httpMethod] = {
-                    operationId,
+                    operationId: description.operationId,
                     responses: Object.keys(security.responses).length > 0 ? { ...security.responses, ...responses } : responses,
                     security: security.security,
                     parameters: versionParameter ? [...(parameters ?? []), versionParameter] : parameters,
-                    requestBody: this.generateRequestBody(route),
-                    summary: `${httpMethod.toUpperCase()} ${openApiPath} ${target.name}.${propertyKey.toString()}`
+                    requestBody,
+                    summary: description.summary,
+                    description: description.description,
+                    deprecated: description.deprecated,
+                    externalDocs: description.externalDocs,
+                    tags: description.tags
                 };
             }
 
@@ -236,15 +251,18 @@ export class OpenApiDocumentGenerator implements Generator<OpenApiDocumentDefini
         if (openApiResponseMetadata.length === 0) return this.generateDefaultResponse(route);
 
         return openApiResponseMetadata.reduce((acc, metadata) => {
+            const { examples, ...schemaMetadata } = metadata;
             acc[metadata.statusCode] = {
                 description: metadata.description ?? this.describeStatusCode(metadata.statusCode),
-                content: metadata.type
-                    ? {
-                          'application/json': {
-                              schema: this.generateOpenApiObjectFromMetadata(metadata)
+                content:
+                    metadata.type || examples
+                        ? {
+                              'application/json': {
+                                  schema: metadata.type ? this.generateOpenApiObjectFromMetadata(schemaMetadata) : undefined,
+                                  examples: this.operationGenerator.generateExamples(examples)
+                              }
                           }
-                      }
-                    : undefined
+                        : undefined
             };
             return acc;
         }, {} as any);

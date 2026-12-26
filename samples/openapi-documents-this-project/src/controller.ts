@@ -2,19 +2,28 @@ import { Body, Controller, Cookie, Delete, Get, Header, NotFoundError, Path, Pos
 import { TodoService } from './service';
 import { Todo } from './todo';
 import { NotEmpty, ParseInt, Pipe } from '@axisparkjs/engine';
-import { OpenApiResponse } from '@axisparkjs/openapi';
+import { OpenApiExclude, OpenApiOperation, OpenApiParam, OpenApiResponse, OpenApiTags } from '@axisparkjs/openapi';
 
 @Controller('todos')
+@OpenApiTags('todos')
 export class TodoController {
     constructor(private readonly todoService: TodoService) {}
 
     @Get()
+    @OpenApiOperation({ summary: 'List the todos', description: 'Returns every todo, in creation order.' })
     @OpenApiResponse({ statusCode: 200, type: 'array', items: [{ type: Todo }], description: 'Returns a list of todos' })
     getTodos() {
         return this.todoService.getTodos();
     }
 
+    @Get('internal')
+    @OpenApiExclude()
+    getInternalState() {
+        return this.todoService.getTodos().length;
+    }
+
     @Get(':index')
+    @OpenApiParam({ name: 'index', description: 'The position of the todo', type: 'integer', minimum: 0 })
     @OpenApiResponse({ statusCode: 200, type: Todo, description: 'Returns a todo by index' })
     @OpenApiResponse({ statusCode: 404, description: 'Todo not found' })
     getTodoByIndex(@Path('index') @Pipe(ParseInt(10)) index: number, @Query('includeCompleted') _includeCompleted: boolean) {

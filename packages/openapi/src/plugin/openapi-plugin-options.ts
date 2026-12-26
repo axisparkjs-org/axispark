@@ -62,6 +62,16 @@ export interface OpenApiPluginOptions extends PluginOptions {
      */
     exposeYaml?: boolean;
     /**
+     * If true, the operations without a summary of `@OpenApiOperation()` get a generated one: `<METHOD> <path> <Class>.<method>`. If false,
+     * they have no summary. Defaults to `true`.
+     */
+    defaultSummary?: boolean;
+    /**
+     * If true, the operations without `@OpenApiTags()` are tagged with the name of their controller without the `Controller` suffix.
+     * Defaults to `true`.
+     */
+    defaultTags?: boolean;
+    /**
      * If true, the document includes what the metadata of the framework implies: the success response of `@HttpCode()`, the `429` response
      * of the rate limited routes, the `408` response of the routes with a timeout, the `Vary` header of `@CacheVary()`, the
      * `multipart/form-data` request bodies of the routes with uploaded files and the versions of the routes. A response declared with
