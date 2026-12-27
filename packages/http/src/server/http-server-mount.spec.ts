@@ -37,6 +37,13 @@ describe('HttpServerMount', () => {
             expect(HttpServerMount.normalizePath('/')).toBe('/');
             expect(HttpServerMount.normalizePath('///')).toBe('/');
         });
+
+        it('should normalize a path with many repeated slashes in linear time', () => {
+            const path = `/graphql${'/'.repeat(100_000)}x`;
+
+            expect(HttpServerMount.normalizePath(path)).toBe('/graphql/x');
+            expect(HttpServerMount.normalizePath('/'.repeat(100_000))).toBe('/');
+        });
     });
 
     describe('path', () => {

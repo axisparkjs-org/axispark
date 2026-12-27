@@ -59,8 +59,11 @@ export class HttpServerMount {
      * @returns The normalized path, `/` for an empty path.
      */
     static normalizePath(path: string): string {
-        const normalized = `/${path}`.replace(/\/{2,}/g, '/').replace(/\/+$/, '');
-        return normalized === '' ? '/' : normalized;
+        // Without regular expressions: the path comes from the URL of the request, and the time must stay linear for any input.
+        return `/${path
+            .split('/')
+            .filter((segment) => segment !== '')
+            .join('/')}`;
     }
 
     /**
