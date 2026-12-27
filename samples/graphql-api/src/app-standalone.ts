@@ -6,7 +6,7 @@ export const app = AxiSparkFactory.create({
     name: 'GraphQL API',
     basePath: __dirname,
     // The app files create applications when they are imported, so the scanner does not load them. The bootstrap files are excluded by default.
-    scanner: { exclude: ['**/app-*.{js,ts}', '**/controller.ts', '**/sockets.ts'] },
+    scanner: { exclude: ['**/app-*.{js,ts}', '**/controller.ts', '**/sockets.ts', '**/users-mcp.ts'] },
     logTransports: [
         new ConsoleTransport({
             minLevel: LogLevel.Info,

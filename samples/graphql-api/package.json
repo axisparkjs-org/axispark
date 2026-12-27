@@ -33,9 +33,10 @@
         "@axisparkjs/http-express": "1.6.1",
         "@axisparkjs/http-fastify": "1.6.1",
         "@axisparkjs/logger": "1.6.1",
+        "@axisparkjs/mcp": "1.6.1",
         "@axisparkjs/websocket": "1.6.1",
         "@axisparkjs/websocket-ws": "1.6.1",
-        "graphql": "^16.11.0",
-        "class-validator": "^0.15.1"
+        "class-validator": "^0.15.1",
+        "graphql": "^16.11.0"
     }
 }

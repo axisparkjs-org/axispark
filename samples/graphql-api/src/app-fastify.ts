@@ -3,6 +3,7 @@ import { GraphQLPlugin, GraphQLPluginOptionsFactory } from '@axisparkjs/graphql'
 import { HttpPlugin } from '@axisparkjs/http';
 import { HttpPluginOptionsFactory } from '@axisparkjs/http-fastify';
 import { ConsoleTransport, LogLevel, SimpleFormatter } from '@axisparkjs/logger';
+import { McpPlugin, McpPluginOptionsFactory } from '@axisparkjs/mcp';
 import { WebSocketPlugin } from '@axisparkjs/websocket';
 import { WsWebSocketPluginOptionsFactory } from '@axisparkjs/websocket-ws';
 
@@ -20,8 +21,9 @@ export const app = AxiSparkFactory.create({
 });
 
 app.use(HttpPlugin, HttpPluginOptionsFactory.create({ basePath: '/api', port: 3000 }));
-// The WebSocket gateway and the GraphQL subscriptions share the server of the HTTP plugin, on different paths.
+// The WebSocket gateway, the MCP server and the GraphQL endpoint share the server of the HTTP plugin, on different paths.
 app.use(WebSocketPlugin, WsWebSocketPluginOptionsFactory.create({ useHttpPluginServer: true, path: '/ws' }));
+app.use(McpPlugin, McpPluginOptionsFactory.create({ transport: 'http', path: '/mcp', useHttpPluginServer: true }));
 app.use(
     GraphQLPlugin,
     GraphQLPluginOptionsFactory.create({

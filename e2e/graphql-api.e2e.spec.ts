@@ -4,6 +4,7 @@ import { app as appExpress } from '@axisparkjs/samples/graphql-api/src/app-expre
 import { app as appFastify } from '@axisparkjs/samples/graphql-api/src/app-fastify';
 import { app as appStandalone } from '@axisparkjs/samples/graphql-api/src/app-standalone';
 import { stats, users } from '@axisparkjs/samples/graphql-api/src/users';
+import { Client as McpClient, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { Client, createClient } from 'graphql-ws';
 import { setTimeout } from 'node:timers/promises';
 import WebSocket from 'ws';
@@ -187,6 +188,15 @@ describe.each([
         expect(result).toEqual({
             errors: [expect.objectContaining({ message: 'Missing or invalid token', extensions: { code: 'UNAUTHENTICATED' } })]
         });
+    });
+
+    it('should serve the MCP server on the same server', async () => {
+        const mcp = new McpClient({ name: 'e2e-client', version: '1.0.0' });
+        await mcp.connect(new StreamableHTTPClientTransport(new URL(`${E2eTestFactory.url}/api/mcp`)));
+        const result = await mcp.callTool({ name: 'users.count', arguments: {} });
+        await mcp.close();
+
+        expect(result.structuredContent ?? JSON.parse((result.content as { text: string }[])[0].text)).toEqual({ count: users.length });
     });
 
     it('should serve the REST controller and the WebSocket gateway on the same server', async () => {
