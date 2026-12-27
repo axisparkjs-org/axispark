@@ -32,17 +32,22 @@ service Health {
 /**
  * A static class with the package definition of the `grpc.health.v1.Health` service.
  */
-export class GrpcHealthProto {
+export class GrpcHealthProtoStatic {
     /** The fully qualified name of the health service. */
-    public static readonly SERVICE = 'grpc.health.v1.Health';
+    public readonly SERVICE = 'grpc.health.v1.Health';
 
-    private static definition?: PackageDefinition;
+    private definition?: PackageDefinition;
 
     /**
      * The package definition of the health service, loaded the first time it is used.
      */
-    public static get packageDefinition(): PackageDefinition {
+    public get packageDefinition(): PackageDefinition {
         this.definition ??= fromJSON(parse(HEALTH_PROTO, { keepCase: true }).root.toJSON(), { keepCase: true, enums: String, defaults: true });
         return this.definition;
     }
 }
+
+/**
+ * A singleton instance of GrpcHealthProtoStatic.
+ */
+export const GrpcHealthProto = new GrpcHealthProtoStatic();

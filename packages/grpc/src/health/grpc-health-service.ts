@@ -92,6 +92,7 @@ export class GrpcHealthService {
     }
 
     private async watch(call: ServerWritableStream<HealthCheckRequest, unknown>): Promise<void> {
+        if (call.cancelled) return;
         const service = call.request.service ?? '';
         let last: GrpcServingStatus | undefined;
         const send = async () => {

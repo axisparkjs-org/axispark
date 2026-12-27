@@ -9,13 +9,13 @@ export type GrpcMetadataInit = Metadata | Record<string, string | Buffer | (stri
 /**
  * A static class that creates the `Metadata` of `@grpc/grpc-js` from plain objects.
  */
-export class GrpcMetadataBuilder {
+export class GrpcMetadataBuilderStatic {
     /**
      * Creates a metadata from an object, or returns the metadata given.
      * @param init The metadata or an object with its keys and values.
      * @returns The metadata, or undefined without values.
      */
-    public static build(init: GrpcMetadataInit | undefined): Metadata | undefined {
+    public build(init: GrpcMetadataInit | undefined): Metadata | undefined {
         if (init === undefined || init instanceof Metadata) return init;
 
         const metadata = new Metadata();
@@ -25,3 +25,8 @@ export class GrpcMetadataBuilder {
         return metadata;
     }
 }
+
+/**
+ * A singleton instance of GrpcMetadataBuilderStatic.
+ */
+export const GrpcMetadataBuilder = new GrpcMetadataBuilderStatic();
