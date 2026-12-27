@@ -62,6 +62,14 @@ export const MetadataKeys = {
     MCP_RESOURCE: new MetadataKey('mcp-resource'),
     MCP_PROMPT: new MetadataKey('mcp-prompt'),
 
+    /* Grpc */
+    GRPC_SERVICE: new MetadataKey('grpc-service'),
+    GRPC_METHOD: new MetadataKey('grpc-method'),
+
+    /* GraphQL */
+    GRAPHQL_RESOLVER: new MetadataKey('graphql-resolver'),
+    GRAPHQL_FIELD: new MetadataKey('graphql-field'),
+
     /* Data */
     REPOSITORY: new MetadataKey('repository'),
 
