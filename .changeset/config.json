@@ -10,6 +10,7 @@
         "@axisparkjs/ddd",
         "@axisparkjs/di",
         "@axisparkjs/engine",
+        "@axisparkjs/graphql",
         "@axisparkjs/grpc",
         "@axisparkjs/http",
         "@axisparkjs/http-express",

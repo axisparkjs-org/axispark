@@ -35,6 +35,8 @@
             "@axisparkjs/di/*": ["./packages/di/src/*"],
             "@axisparkjs/engine": ["./packages/engine/src"],
             "@axisparkjs/engine/*": ["./packages/engine/src/*"],
+            "@axisparkjs/graphql": ["./packages/graphql/src"],
+            "@axisparkjs/graphql/*": ["./packages/graphql/src/*"],
             "@axisparkjs/grpc": ["./packages/grpc/src"],
             "@axisparkjs/grpc/*": ["./packages/grpc/src/*"],
             "@axisparkjs/http": ["./packages/http/src"],

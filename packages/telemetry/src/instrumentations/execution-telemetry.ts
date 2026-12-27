@@ -16,6 +16,12 @@ interface McpLikeContext extends ExecutionContext {
     definition?: { name: string; uri?: string };
 }
 
+/** The fields of the GraphQL context read by the instrumentation, so the package does not depend on `@axisparkjs/graphql`. */
+interface GraphQLLikeContext extends ExecutionContext {
+    operation?: { type: string; name?: string };
+    definition?: { parentType: string; fieldName: string; kind: string };
+}
+
 /** The fields of the gRPC context read by the instrumentation, so the package does not depend on `@axisparkjs/grpc`. */
 interface GrpcLikeContext extends ExecutionContext {
     definition?: { service: string; name: string };
@@ -37,6 +43,8 @@ interface SpanDescription {
  *   `HttpTelemetry`, after the response is sent.
  * - WebSocket: the span is named with the registered event, or its pattern for regex events, never with the received event.
  * - MCP: the span is named `<capability> <name>`, with the URI template of the resources, never the requested URI.
+ * - GraphQL: the span is named `<operation type> <Type>.<field>`, with the type and the name of the operation. The root fields are
+ *   `SERVER` spans, and the fields of the object types (`@ResolveField()`) are `INTERNAL` spans.
  * - gRPC: the span is named `<package.Service>/<Method>`, with the `rpc.*` attributes and the status code of the call.
  * - Other transports: the span is named `Class.method`.
  */
@@ -111,6 +119,15 @@ export class ExecutionTelemetry implements ExecutionInstrumentation {
                 attributes[A.MCP_CAPABILITY] = request.capability;
                 attributes[A.MCP_NAME] = name;
                 return { name: `${request.capability} ${name}`, kind: SpanKind.SERVER, attributes };
+            }
+            case ExecutionTransport.GraphQL: {
+                const { operation, definition } = context as GraphQLLikeContext;
+                if (!operation || !definition) break;
+                const field = `${definition.parentType}.${definition.fieldName}`;
+                attributes[A.GRAPHQL_OPERATION_TYPE] = operation.type;
+                if (operation.name) attributes[A.GRAPHQL_OPERATION_NAME] = operation.name;
+                attributes[A.GRAPHQL_FIELD] = field;
+                return { name: `${operation.type} ${field}`, kind: definition.kind === 'field' ? SpanKind.INTERNAL : SpanKind.SERVER, attributes };
             }
             case ExecutionTransport.Grpc: {
                 const { definition } = context as GrpcLikeContext;

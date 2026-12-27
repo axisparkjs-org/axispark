@@ -1,0 +1,70 @@
+{
+    "name": "@axisparkjs/graphql",
+    "version": "1.6.1",
+    "description": "AxiSpark.js - The Ultimate Node.js Framework - @axisparkjs/graphql",
+    "author": "Pablo Gálvez Ortuño",
+    "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/axisparkjs-org/axispark.git",
+        "directory": "packages/graphql"
+    },
+    "homepage": "https://axisparkjs.com",
+    "bugs": "https://github.com/axisparkjs-org/axispark/issues",
+    "keywords": [
+        "axispark",
+        "nodejs",
+        "typescript",
+        "framework",
+        "graphql",
+        "api",
+        "subscriptions"
+    ],
+    "main": "lib/index.js",
+    "types": "lib/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./lib/index.d.ts",
+            "default": "./lib/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "lib",
+        "package.json",
+        "PACKAGE.md",
+        "README.md",
+        "LICENSE"
+    ],
+    "scripts": {
+        "build": "tsc -b tsconfig.build.json",
+        "prettier": "prettier --config ../../.prettierrc.json --ignore-path ../../.prettierignore '**/*.{ts,js,mjs,json,md,html,css,scss}' --check",
+        "lint": "eslint --config ../../eslint.config.mjs .",
+        "test:unit": "export NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules && jest --config jest.config.ts",
+        "sonar": "sonar-scanner -Dsonar.projectKey=axisparkjs-graphql"
+    },
+    "engines": {
+        "node": ">= 24"
+    },
+    "dependencies": {
+        "@axisparkjs/common": "1.6.1",
+        "@axisparkjs/core": "1.6.1",
+        "@axisparkjs/di": "1.6.1",
+        "@axisparkjs/engine": "1.6.1",
+        "@axisparkjs/http": "1.6.1",
+        "@axisparkjs/logger": "1.6.1",
+        "@axisparkjs/store": "1.6.1",
+        "graphql-http": "^1.23.3",
+        "graphql-ws": "^6.5.0",
+        "ws": "^8.21.3",
+        "proxy-addr": "^2.0.8"
+    },
+    "peerDependencies": {
+        "graphql": "^16.11.0 || ^17.1.0"
+    },
+    "devDependencies": {
+        "graphql": "^16.11.0",
+        "@types/ws": "^8.18.1",
+        "@types/proxy-addr": "^2.0.3"
+    }
+}
