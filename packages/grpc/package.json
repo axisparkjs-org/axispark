@@ -1,0 +1,72 @@
+{
+    "name": "@axisparkjs/grpc",
+    "version": "1.6.1",
+    "description": "AxiSpark.js - The Ultimate Node.js Framework - @axisparkjs/grpc",
+    "author": "Pablo Gálvez Ortuño",
+    "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/axisparkjs-org/axispark.git",
+        "directory": "packages/grpc"
+    },
+    "homepage": "https://axisparkjs.com",
+    "bugs": "https://github.com/axisparkjs-org/axispark/issues",
+    "keywords": [
+        "axispark",
+        "nodejs",
+        "typescript",
+        "framework",
+        "grpc",
+        "rpc",
+        "protobuf",
+        "microservices"
+    ],
+    "main": "lib/index.js",
+    "types": "lib/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./lib/index.d.ts",
+            "default": "./lib/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "lib",
+        "package.json",
+        "PACKAGE.md",
+        "README.md",
+        "LICENSE"
+    ],
+    "scripts": {
+        "build": "tsc -b tsconfig.build.json",
+        "prettier": "prettier --config ../../.prettierrc.json --ignore-path ../../.prettierignore '**/*.{ts,js,mjs,json,md,html,css,scss}' --check",
+        "lint": "eslint --config ../../eslint.config.mjs .",
+        "test:unit": "export NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules && jest --config jest.config.ts",
+        "sonar": "sonar-scanner -Dsonar.projectKey=axisparkjs-grpc"
+    },
+    "engines": {
+        "node": ">= 24"
+    },
+    "dependencies": {
+        "@axisparkjs/common": "1.6.1",
+        "@axisparkjs/core": "1.6.1",
+        "@axisparkjs/di": "1.6.1",
+        "@axisparkjs/engine": "1.6.1",
+        "@axisparkjs/logger": "1.6.1",
+        "@axisparkjs/store": "1.6.1",
+        "@grpc/grpc-js": "^1.14.7",
+        "@grpc/proto-loader": "^0.8.1",
+        "protobufjs": "^7.5.5"
+    },
+    "peerDependencies": {
+        "@grpc/reflection": "^1.0.4"
+    },
+    "peerDependenciesMeta": {
+        "@grpc/reflection": {
+            "optional": true
+        }
+    },
+    "devDependencies": {
+        "@grpc/reflection": "^1.0.4"
+    }
+}
