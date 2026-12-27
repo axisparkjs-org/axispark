@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package users.v1;
+
+message Empty {}
+
+message GetUserRequest {
+    string id = 1;
+}
+
+message User {
+    string id = 1;
+    string name = 2;
+    string tenant = 3;
+}
+
+message ListUsersRequest {
+    int32 limit = 1;
+    int32 delay_ms = 2;
+}
+
+message Chunk {
+    bytes data = 1;
+}
+
+message UploadResult {
+    int32 size = 1;
+}
+
+message ChatMessage {
+    string text = 1;
+}
+
+message CancelledResult {
+    bool cancelled = 1;
+}
+
+service UserService {
+    rpc GetUser(GetUserRequest) returns (User);
+    rpc ListUsers(ListUsersRequest) returns (stream User);
+    rpc Upload(stream Chunk) returns (UploadResult);
+    rpc Chat(stream ChatMessage) returns (stream ChatMessage);
+    rpc Slow(Empty) returns (Empty);
+    rpc Fail(Empty) returns (Empty);
+    rpc Limited(Empty) returns (Empty);
+    rpc WasCancelled(Empty) returns (CancelledResult);
+    rpc Unimplemented(Empty) returns (Empty);
+}
+
+message GreetReply {
+    string message = 1;
+}
+
+service GreeterService {
+    rpc Greet(Empty) returns (GreetReply);
+}

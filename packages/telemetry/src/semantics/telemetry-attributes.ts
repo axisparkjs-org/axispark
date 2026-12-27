@@ -1,6 +1,6 @@
 /**
  * The names of the attributes of the spans and the metrics recorded by the `TelemetryPlugin`. They follow the OpenTelemetry semantic
- * conventions where they exist (`http.*`, `graphql.*`, `error.type`).
+ * conventions where they exist (`http.*`, `rpc.*`, `graphql.*`, `error.type`).
  */
 export const TelemetryAttributes = {
     TRANSPORT: 'axispark.transport',
@@ -16,6 +16,10 @@ export const TelemetryAttributes = {
     GRAPHQL_OPERATION_TYPE: 'graphql.operation.type',
     GRAPHQL_OPERATION_NAME: 'graphql.operation.name',
     GRAPHQL_FIELD: 'axispark.graphql.field',
+    RPC_SYSTEM: 'rpc.system',
+    RPC_SERVICE: 'rpc.service',
+    RPC_METHOD: 'rpc.method',
+    RPC_GRPC_STATUS_CODE: 'rpc.grpc.status_code',
     JOB_NAME: 'axispark.job.name',
     JOB_TYPE: 'axispark.job.type',
     JOB_EXCLUSIVE_MODE: 'axispark.job.exclusive_mode',
