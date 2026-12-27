@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package test.v1;
+
+message Empty {}
+
+service UserService {
+    rpc GetUser(Empty) returns (Empty);
+    rpc ListUsers(Empty) returns (stream Empty);
+    rpc Upload(stream Empty) returns (Empty);
+    rpc Chat(stream Empty) returns (stream Empty);
+}

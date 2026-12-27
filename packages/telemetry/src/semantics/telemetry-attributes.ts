@@ -1,6 +1,6 @@
 /**
  * The names of the attributes of the spans and the metrics recorded by the `TelemetryPlugin`. They follow the OpenTelemetry semantic
- * conventions where they exist (`http.*`, `error.type`).
+ * conventions where they exist (`http.*`, `rpc.*`, `error.type`).
  */
 export const TelemetryAttributes = {
     TRANSPORT: 'axispark.transport',
@@ -13,6 +13,10 @@ export const TelemetryAttributes = {
     WEBSOCKET_EVENT: 'axispark.websocket.event',
     MCP_CAPABILITY: 'axispark.mcp.capability',
     MCP_NAME: 'axispark.mcp.name',
+    RPC_SYSTEM: 'rpc.system',
+    RPC_SERVICE: 'rpc.service',
+    RPC_METHOD: 'rpc.method',
+    RPC_GRPC_STATUS_CODE: 'rpc.grpc.status_code',
     JOB_NAME: 'axispark.job.name',
     JOB_TYPE: 'axispark.job.type',
     JOB_EXCLUSIVE_MODE: 'axispark.job.exclusive_mode',

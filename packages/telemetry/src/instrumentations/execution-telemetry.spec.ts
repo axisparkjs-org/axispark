@@ -60,6 +60,42 @@ describe('ExecutionTelemetry', () => {
         });
     });
 
+    describe('gRPC', () => {
+        const grpc = (response?: { code: number }) => ({
+            target: CatalogServer,
+            propertyKey: 'getUser',
+            transport: ExecutionTransport.Grpc,
+            definition: { service: 'users.v1.UserService', name: 'GetUser' },
+            response
+        });
+
+        it('should name the span with the service and the method, with the rpc attributes and the status code', async () => {
+            await run(grpc({ code: 5 }));
+
+            const [span] = otel.finishedSpans();
+            expect(span.name).toBe('users.v1.UserService/GetUser');
+            expect(span.kind).toBe(SpanKind.SERVER);
+            expect(span.attributes).toMatchObject({
+                'rpc.system': 'grpc',
+                'rpc.service': 'users.v1.UserService',
+                'rpc.method': 'GetUser',
+                'rpc.grpc.status_code': 5
+            });
+        });
+
+        it('should not set the status code when the call was not answered', async () => {
+            await run(grpc());
+
+            expect(otel.finishedSpans()[0].attributes['rpc.grpc.status_code']).toBeUndefined();
+        });
+
+        it('should name the span with the handler without a definition', async () => {
+            await run({ target: CatalogServer, propertyKey: 'getUser', transport: ExecutionTransport.Grpc });
+
+            expect(otel.finishedSpans()[0].name).toBe('CatalogServer.getUser');
+        });
+    });
+
     describe('MCP', () => {
         it('should name the span with the capability and the name of the tool', async () => {
             await run(mcp('tool', { name: 'search' }));
