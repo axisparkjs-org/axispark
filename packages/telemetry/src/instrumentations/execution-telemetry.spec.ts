@@ -60,6 +60,44 @@ describe('ExecutionTelemetry', () => {
         });
     });
 
+    describe('GraphQL', () => {
+        const graphql = (kind: string, name?: string) => ({
+            target: CatalogServer,
+            propertyKey: 'user',
+            transport: ExecutionTransport.GraphQL,
+            operation: { type: 'query', name },
+            definition: { parentType: kind === 'field' ? 'User' : 'Query', fieldName: kind === 'field' ? 'posts' : 'user', kind }
+        });
+
+        it('should name the span of a root field with the operation type, as a server span with the operation attributes', async () => {
+            await run(graphql('query', 'GetUser'));
+
+            const [span] = otel.finishedSpans();
+            expect(span.name).toBe('query Query.user');
+            expect(span.kind).toBe(SpanKind.SERVER);
+            expect(span.attributes).toMatchObject({
+                'graphql.operation.type': 'query',
+                'graphql.operation.name': 'GetUser',
+                'axispark.graphql.field': 'Query.user'
+            });
+        });
+
+        it('should record the fields of the object types as internal spans, without the name of an anonymous operation', async () => {
+            await run(graphql('field'));
+
+            const [span] = otel.finishedSpans();
+            expect(span.name).toBe('query User.posts');
+            expect(span.kind).toBe(SpanKind.INTERNAL);
+            expect(span.attributes['graphql.operation.name']).toBeUndefined();
+        });
+
+        it('should name the span with the handler without a definition', async () => {
+            await run({ target: CatalogServer, propertyKey: 'user', transport: ExecutionTransport.GraphQL });
+
+            expect(otel.finishedSpans()[0].name).toBe('CatalogServer.user');
+        });
+    });
+
     describe('MCP', () => {
         it('should name the span with the capability and the name of the tool', async () => {
             await run(mcp('tool', { name: 'search' }));
