@@ -1,0 +1,41 @@
+{
+    "name": "graphql-api",
+    "version": "1.0.0",
+    "description": "GraphQL API with AxiSpark.js",
+    "main": "index.js",
+    "scripts": {
+        "build": "tsc",
+        "start": "node dist/index.bootstrap.js",
+        "dev": "ts-node src/index.bootstrap.ts",
+        "lint": "eslint . --ext .ts",
+        "prettier": "prettier ."
+    },
+    "author": "",
+    "license": "ISC",
+    "devDependencies": {
+        "@eslint/js": "^9.37.0",
+        "@types/node": "^24.13.2",
+        "eslint": "^9.37.0",
+        "globals": "^16.2.0",
+        "prettier": "^3.6.2",
+        "ts-node": "^10.9.2",
+        "typescript": "^5.9.3",
+        "typescript-eslint": "^8.46.0"
+    },
+    "dependencies": {
+        "reflect-metadata": "^0.2.2",
+        "@axisparkjs/common": "1.6.1",
+        "@axisparkjs/core": "1.6.1",
+        "@axisparkjs/di": "1.6.1",
+        "@axisparkjs/engine": "1.6.1",
+        "@axisparkjs/graphql": "1.6.1",
+        "@axisparkjs/http": "1.6.1",
+        "@axisparkjs/http-express": "1.6.1",
+        "@axisparkjs/http-fastify": "1.6.1",
+        "@axisparkjs/logger": "1.6.1",
+        "@axisparkjs/websocket": "1.6.1",
+        "@axisparkjs/websocket-ws": "1.6.1",
+        "graphql": "^16.11.0",
+        "class-validator": "^0.15.1"
+    }
+}
