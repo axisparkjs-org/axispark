@@ -1,0 +1,30 @@
+{
+    "name": "grpc-service",
+    "version": "1.0.0",
+    "description": "gRPC service with AxiSpark.js",
+    "main": "index.js",
+    "scripts": {
+        "build": "tsc && cp -r src/protos dist/",
+        "start": "node dist/index.bootstrap.js",
+        "dev": "ts-node src/index.bootstrap.ts"
+    },
+    "author": "",
+    "license": "ISC",
+    "devDependencies": {
+        "@types/node": "^24.13.2",
+        "ts-node": "^10.9.2",
+        "typescript": "^5.9.3"
+    },
+    "dependencies": {
+        "reflect-metadata": "^0.2.2",
+        "@axisparkjs/common": "1.6.1",
+        "@axisparkjs/core": "1.6.1",
+        "@axisparkjs/di": "1.6.1",
+        "@axisparkjs/engine": "1.6.1",
+        "@axisparkjs/grpc": "1.6.1",
+        "@axisparkjs/http": "1.6.1",
+        "@axisparkjs/http-express": "1.6.1",
+        "@axisparkjs/logger": "1.6.1",
+        "class-validator": "^0.15.1"
+    }
+}
