@@ -112,18 +112,15 @@ export class GraphQLDefinitionGenerator {
                 response: undefined
             };
 
+            // The execution of a subscription ends with the subscription: its stream is returned as soon as the result is processed.
+            const responded = new Promise<void>((resolve) => (context.onResponse = resolve));
             const execution = this.graphqlEngine.execute(context).catch(async (error) => {
                 await this.logger.error(
                     `Unexpected error resolving the GraphQL field ${this.fieldName(definition)}`,
                     error instanceof Error ? error : undefined
                 );
             });
-            if (definition.kind === 'subscription') {
-                // The execution of a subscription ends with the subscription: the stream is returned as soon as the result is processed.
-                await Promise.race([new Promise<void>((resolve) => (context.onResponse = resolve)), execution]);
-            } else {
-                await execution;
-            }
+            await (definition.kind === 'subscription' ? Promise.race([responded, execution]) : execution);
 
             const response = context.response;
             if (!response) throw this.internalError();
