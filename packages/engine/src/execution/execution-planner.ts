@@ -18,11 +18,11 @@ import { TimeoutGenerator } from '../timeout';
 import { CacheGenerator } from '../cache';
 
 /**
- * A class responsible for generating execution plans based on the provided execution context. It utilizes the `StepGenerator` to generate steps and the `TimeoutGenerator` to generate timeout definitions and the `CacheGenerator` to generate cache definitions. The generated execution plan includes before, after and catch steps, the handler (only its class and property key, so the cached plan keeps no reference to the context of the first request), as well as an optional timeout definition and an optional cache definition. The class also caches registered plans for efficient reuse, by the identity of the target class and the property key, so two classes with the same name never share a plan.
+ * A class responsible for generating execution plans based on the provided execution context. It utilizes the `StepGenerator` to generate steps and the `TimeoutGenerator` to generate timeout definitions and the `CacheGenerator` to generate cache definitions. The generated execution plan includes before, after and catch steps, the handler (only its class and property key, so the cached plan keeps no reference to the context of the first request), as well as an optional timeout definition and an optional cache definition. The class also caches registered plans for efficient reuse, by transport, class identity and property key: a method executed by two transports gets a plan per transport, because the steps, the timeout and the cache depend on the transport, and two classes with the same name never share a plan.
  */
 @Injectable()
 export class ExecutionPlanner {
-    private readonly registeredPlans = new Map<ClassType, Map<PropertyKey, Promise<ExecutionPlan>>>();
+    private readonly registeredPlans = new Map<ExecutionTransport, Map<ClassType, Map<PropertyKey, Promise<ExecutionPlan>>>>();
 
     constructor(
         private readonly timeoutGenerator: TimeoutGenerator,
@@ -31,17 +31,24 @@ export class ExecutionPlanner {
     ) {}
 
     /**
-     * Generates an execution plan for the provided execution context. The promise of the plan is cached, so concurrent first executions of
-     * a handler share the same generation and the plan is generated exactly once per handler. When the generation fails, it is removed from
+     * Generates an execution plan for the provided execution context. The promise of the plan is cached by transport, class identity and
+     * property key, so concurrent first executions of a handler share the same generation and the plan is generated exactly once per
+     * handler and transport. When the generation fails, it is removed from
      * the cache, so the next execution generates the plan again.
      * @param context The execution context for which to generate a plan.
      * @returns A promise resolving to the generated execution plan.
      */
     public plan(context: ExecutionContext): Promise<ExecutionPlan> {
-        let plansOfTarget = this.registeredPlans.get(context.target);
+        let plansOfTransport = this.registeredPlans.get(context.transport);
+        if (!plansOfTransport) {
+            plansOfTransport = new Map<ClassType, Map<PropertyKey, Promise<ExecutionPlan>>>();
+            this.registeredPlans.set(context.transport, plansOfTransport);
+        }
+
+        let plansOfTarget = plansOfTransport.get(context.target);
         if (!plansOfTarget) {
             plansOfTarget = new Map<PropertyKey, Promise<ExecutionPlan>>();
-            this.registeredPlans.set(context.target, plansOfTarget);
+            plansOfTransport.set(context.target, plansOfTarget);
         }
 
         let plan = plansOfTarget.get(context.propertyKey);
