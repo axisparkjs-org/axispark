@@ -71,3 +71,5 @@ async report(@Signal() signal: AbortSignal) {
     return response.json();
 }
 ```
+
+The signal of an execution is unlinked from the transport when the execution ends. A result that keeps working after `process()` returns, such as a stream, must stop by itself when the client goes away: listen to the signal of the transport and call `return()` on the iterator.
