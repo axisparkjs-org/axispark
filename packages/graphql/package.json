@@ -56,7 +56,7 @@
         "@axisparkjs/store": "1.6.1",
         "graphql-http": "^1.23.3",
         "graphql-ws": "^6.5.0",
-        "ws": "^8.21.3",
+        "ws": "^8.23.4",
         "proxy-addr": "^2.0.8"
     },
     "peerDependencies": {
@@ -64,7 +64,7 @@
     },
     "devDependencies": {
         "graphql": "^16.11.0",
-        "@types/ws": "^8.18.1",
+        "@types/ws": "^8.18.2",
         "@types/proxy-addr": "^2.0.3"
     }
 }
