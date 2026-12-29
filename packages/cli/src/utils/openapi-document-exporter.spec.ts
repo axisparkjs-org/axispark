@@ -74,6 +74,14 @@ describe('OpenApiDocumentExporter', () => {
         await expect(exporter.export({ entry: 'app.js', output: 'a.json' })).rejects.toThrow('"app.js" does not export an AxiSpark.js application as "app"');
     });
 
+    it('fails when the project does not have @axisparkjs/openapi', async () => {
+        await createProject(application(document), false);
+
+        await expect(new OpenApiDocumentExporter(project).export({ entry: 'app.js', output: 'a.json' })).rejects.toThrow(
+            /Cannot load "@axisparkjs\/openapi" from the project: .* Install @axisparkjs\/openapi in the project\./
+        );
+    });
+
     it('fails when a TypeScript entry is used without ts-node in the project', async () => {
         await createProject('exports.app = {};');
         await writeFile(path.join(project, 'app.ts'), 'export const app = {};');
