@@ -56,7 +56,7 @@
         "@axisparkjs/store": "1.6.1",
         "@grpc/grpc-js": "^1.14.7",
         "@grpc/proto-loader": "^0.8.1",
-        "protobufjs": "^7.5.5"
+        "protobufjs": "^8.8.1"
     },
     "peerDependencies": {
         "@grpc/reflection": "^1.0.4"
