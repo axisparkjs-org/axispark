@@ -1,4 +1,4 @@
-import { Pipe, RateLimit, Signal, Timeout, Use, ValidateSchema } from '@axisparkjs/engine';
+import { Cache, Pipe, RateLimit, Signal, Timeout, Use, ValidateSchema } from '@axisparkjs/engine';
 import { Args, GraphQLContext, GraphQLNotFoundError, GraphQLResolver, Mutation, Parent, Query, ResolveField, Subscription } from '@axisparkjs/graphql';
 import { UnauthorizedError } from '@axisparkjs/http';
 import { setTimeout } from 'node:timers/promises';
@@ -50,6 +50,20 @@ export class UserResolver {
     @RateLimit({ limit: 2, ttl: 60_000 })
     limited() {
         return 'ok';
+    }
+
+    // The operations with credentials are not cached without a custom key, so each user receives their own value.
+    @Query()
+    @Cache({ ttl: 60_000 })
+    currentUser(@GraphQLContext() { request }: GraphQLContext) {
+        return `user ${request.headers.authorization ?? request.connectionParams?.['token'] ?? 'anonymous'}`;
+    }
+
+    // A custom key caches the value of each user, and `undefined` does not cache the anonymous ones.
+    @Query()
+    @Cache({ ttl: 60_000, key: (context) => (context as GraphQLContext).request.headers.authorization as string | undefined })
+    lastAccess(@GraphQLContext() { request }: GraphQLContext) {
+        return `${request.headers.authorization ?? 'anonymous'} at ${performance.now()}`;
     }
 
     @Query()

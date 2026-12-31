@@ -296,12 +296,22 @@ describe('GrpcRateLimitResolver', () => {
 
 describe('GrpcCacheResolver', () => {
     const resolver = new GrpcCacheResolver();
+    const metadata = new Metadata();
     const definition = new CacheDefinition(1_000);
 
     it('builds the key of the unary calls with sorted keys and base64 binary fields', () => {
-        const key = resolver.resolve({ definition: unary, request: { b: [{ y: 1, x: 2 }], a: Buffer.from('hi'), c: null } } as any, definition);
+        const key = resolver.resolve({ definition: unary, metadata, request: { b: [{ y: 1, x: 2 }], a: Buffer.from('hi'), c: null } } as any, definition);
         expect(key).toBe(JSON.stringify({ a: Buffer.from('hi').toString('base64'), b: [{ x: 2, y: 1 }], c: null }));
-        expect(resolver.resolve({ definition: unary } as any, definition)).toBe('null');
+        expect(resolver.resolve({ definition: unary, metadata } as any, definition)).toBe('null');
+    });
+
+    it.each(['authorization', 'cookie'])('does not cache the calls with %s metadata without a custom key', (name) => {
+        const credentials = new Metadata();
+        credentials.set(name, 'a');
+        const context = { definition: unary, metadata: credentials, request: {} } as any;
+
+        expect(resolver.resolve(context, definition)).toBeUndefined();
+        expect(resolver.resolve(context, new CacheDefinition(1, () => 'user-a'))).toBe('user-a');
     });
 
     it('uses the custom key', () => {

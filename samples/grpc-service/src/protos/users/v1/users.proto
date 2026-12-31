@@ -43,6 +43,7 @@ service UserService {
     rpc Slow(Empty) returns (Empty);
     rpc Fail(Empty) returns (Empty);
     rpc Limited(Empty) returns (Empty);
+    rpc CurrentUser(Empty) returns (User);
     rpc WasCancelled(Empty) returns (CancelledResult);
     rpc Unimplemented(Empty) returns (Empty);
 }
