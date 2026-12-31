@@ -3,6 +3,7 @@ import { LogData, LogMetadata } from './log-data';
 import { LogEnricher } from './log-enricher';
 import { LogEntry } from './log-entry';
 import { LogLevel } from './log-level';
+import { LogSerializer } from './log-serializer';
 import { LogTransport } from './log-transport';
 
 /**
@@ -195,6 +196,6 @@ export class Logger {
     private mergeMetadata(bound?: LogMetadata, metadata?: LogMetadata): LogMetadata | undefined {
         if (!bound) return metadata;
         if (!metadata) return bound;
-        return { ...bound, ...metadata };
+        return LogSerializer.merge(bound, metadata);
     }
 }

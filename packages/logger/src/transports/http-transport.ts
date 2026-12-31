@@ -1,4 +1,5 @@
 import { LogEntry } from '../log-entry';
+import { LogSerializer } from '../log-serializer';
 import { LogTransport, LogTransportOptions } from '../log-transport';
 import { LogSender } from './log-sender';
 
@@ -55,6 +56,6 @@ export class HttpTransport extends LogTransport {
     async write(entry: LogEntry): Promise<void> {
         if (entry.level < this.options.minLevel) return;
 
-        await this.sender.send(JSON.stringify(entry.error ? { ...entry, error: serializeError(entry.error) } : entry));
+        await this.sender.send(LogSerializer.serialize(entry.error ? { ...entry, error: serializeError(entry.error) } : entry));
     }
 }

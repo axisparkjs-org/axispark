@@ -1,13 +1,14 @@
 import { LogEntry } from '../log-entry';
 import { LogFormatter } from '../log-formatter';
 import { LogLevel } from '../log-level';
+import { LogSerializer } from '../log-serializer';
 
 /**
  * A log formatter that outputs log entries in XML format.
  */
 export class XmlFormatter implements LogFormatter {
     format(entry: LogEntry): string {
-        const metadata = entry.metadata ? `<metadata>${this.cdata(JSON.stringify(entry.metadata))}</metadata>` : '';
+        const metadata = entry.metadata ? `<metadata>${this.cdata(LogSerializer.serialize(entry.metadata))}</metadata>` : '';
 
         const error = entry.error
             ? `
