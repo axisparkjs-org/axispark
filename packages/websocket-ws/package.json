@@ -53,9 +53,9 @@
         "@axisparkjs/di": "1.7.0",
         "@axisparkjs/logger": "1.7.0",
         "@axisparkjs/websocket": "1.7.0",
-        "ws": "^8.21.3"
+        "ws": "^8.21.4"
     },
     "devDependencies": {
-        "@types/ws": "^8.18.1"
+        "@types/ws": "^8.18.2"
     }
 }

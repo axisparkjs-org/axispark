@@ -40,15 +40,15 @@
         "@changesets/cli": "^3.2.0",
         "@eslint/js": "^10.0.1",
         "@modelcontextprotocol/client": "^2.6.0",
-        "@swc/core": "^1.16.31",
+        "@swc/core": "^1.16.32",
         "@swc/jest": "^0.2.39",
         "@types/jest": "^30.0.0",
         "@types/node": "^26.6.12",
-        "@types/ws": "^8.18.1",
+        "@types/ws": "^8.18.2",
         "eslint": "^10.14.0",
-        "globals": "^17.15.0",
+        "globals": "^17.15.1",
         "jest": "^30.5.2",
-        "mongodb": "^7.10.1",
+        "mongodb": "^8.0.0",
         "mysql2": "^3.27.0",
         "pg": "^8.23.1",
         "prettier": "^3.10.3",
@@ -59,7 +59,7 @@
         "tsx": "^4.23.16",
         "turbo": "^2.11.17",
         "typescript": "^6.0.3",
-        "typescript-eslint": "^8.76.0",
-        "ws": "^8.21.3"
+        "typescript-eslint": "^8.77.0",
+        "ws": "^8.23.4"
     }
 }

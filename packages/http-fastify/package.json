@@ -52,7 +52,7 @@
         "@axisparkjs/di": "1.7.0",
         "@axisparkjs/http": "1.7.0",
         "@axisparkjs/logger": "1.7.0",
-        "@fastify/compress": "^9.4.2",
+        "@fastify/compress": "^9.4.3",
         "@fastify/cookie": "^11.1.6",
         "@fastify/cors": "^11.4.3",
         "@fastify/formbody": "^9.0.2",
