@@ -1,5 +1,6 @@
 import { Guard, ExecutionTransport, Check, Context, StepPriority } from '@axisparkjs/engine';
 import { SecurityContext } from '../../types';
+import { SecuredTargets } from '../../engine/secured-targets';
 import { AuthorizationError } from '../errors';
 
 /**
@@ -12,7 +13,7 @@ export class AuthorizationGuard {
     /** @param context Security state and policy decisions for this execution. */
     @Check()
     public async checkAuthorization(@Context() context: SecurityContext) {
-        if (context.securedMethod && !context.authorized) {
+        if (!context.authorized && SecuredTargets.isSecured(context.target, context.propertyKey)) {
             throw new AuthorizationError('Unauthorized', context.authorizationDecisions, 'Request is not authorized');
         }
     }

@@ -8,7 +8,8 @@ jest.mock('@axisparkjs/common', () => ({
     Metadata: {
         get: jest.fn(),
         normalizeTarget: jest.fn(),
-        define: jest.fn()
+        define: jest.fn(),
+        append: jest.fn()
     },
     MetadataKeys: {
         OPENAPI_SCHEMA: 'OPENAPI_SCHEMA',

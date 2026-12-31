@@ -68,11 +68,11 @@ describe.each<[AdapterName, number]>([
         expect(await response.json()).toEqual(expect.objectContaining({ error: 'File not found', status: 404 }));
     });
 
-    it('should answer a relative path with a 500 that explains the error', async () => {
+    it('should answer a relative path with a 500, without the path', async () => {
         const response = await get('relative');
 
         expect(response.status).toBe(500);
-        expect(await response.json()).toEqual(expect.objectContaining({ error: expect.stringContaining('must be absolute'), status: 500 }));
+        expect(await response.json()).toEqual(expect.objectContaining({ error: 'Internal server error', status: 500 }));
     });
 
     it('should send a stream', async () => {

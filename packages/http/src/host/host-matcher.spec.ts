@@ -46,6 +46,30 @@ describe('HostMatcher', () => {
         expect(matcher.match([fallback, restricted], hostDefinition('admin.example.com'))).toEqual([restricted]);
     });
 
+    describe('routes with several hosts', () => {
+        const mixed = route(['api.example.com', '*']);
+        const tenant = route([':tenant.example.com', 'www.example.org']);
+        const admin = route(['admin.example.com']);
+
+        it.each([
+            ['admin.example.com', admin],
+            ['api.example.com', mixed],
+            ['acme.example.com', tenant],
+            ['www.example.org', tenant],
+            ['other.org', mixed]
+        ])('scores each route with its patterns that match the host (%s)', (host, expected) => {
+            expect(matcher.match([mixed, tenant, admin], hostDefinition(host))).toEqual([expected]);
+            expect(matcher.match([admin, tenant, mixed], hostDefinition(host))).toEqual([expected]);
+        });
+
+        it('keeps the order of the routes with the same specificity', () => {
+            const first = route(['*', 'a.example.com']);
+            const second = route(['*']);
+
+            expect(matcher.match([first, second], hostDefinition('b.example.com'))).toEqual([first, second]);
+        });
+    });
+
     it('returns the first restricted candidate for guard validation when no host matches', () => {
         const restricted = route(['admin.example.com']);
 

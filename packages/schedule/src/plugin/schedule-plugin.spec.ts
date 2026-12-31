@@ -136,6 +136,10 @@ describe('SchedulePlugin', () => {
         });
     });
 
+    it('should stop without errors when onRegister failed before creating its resources', async () => {
+        await expect(plugin.onStop()).resolves.toBeUndefined();
+    });
+
     describe('onStop', () => {
         beforeEach(async () => {
             await plugin.onRegister(context);

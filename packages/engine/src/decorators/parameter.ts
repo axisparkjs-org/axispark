@@ -10,16 +10,15 @@ import { ParameterMetadata } from '../metadata/parameter-metadata';
 export function Parameter(parameter: string, field?: string): ParameterDecorator {
     return (target, propertyKey, parameterIndex) => {
         propertyKey = propertyKey as string | symbol;
-        const parameters = Metadata.get<ParameterMetadata[]>(MetadataKeys.PARAMETER, target, propertyKey) ?? [];
-
-        parameters.push({
+        const metadata: ParameterMetadata = {
             target: Metadata.normalizeTarget(target),
             parameter,
             parameterIndex,
             field,
             propertyKey
-        });
+        };
 
-        Metadata.define(MetadataKeys.PARAMETER, parameters, target, propertyKey);
+        // A method that overrides another one has its own signature, so the parameters of the parent class are replaced.
+        Metadata.append(MetadataKeys.PARAMETER, metadata, target, propertyKey, () => true);
     };
 }

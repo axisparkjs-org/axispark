@@ -46,7 +46,7 @@ export class GrpcDefinitionGenerator implements Generator<GrpcDefinitions> {
             services.add(serviceMetadata.name);
 
             for (const metadata of Metadata.get<GrpcMethodMetadata[]>(MetadataKeys.GRPC_METHOD, target) ?? []) {
-                const definition = this.generateMethod(serviceMetadata.name, service, metadata);
+                const definition = this.generateMethod(serviceMetadata.name, service, { ...metadata, target });
                 const previous = byPath.get(definition.path);
                 if (previous) {
                     throw new GrpcDefinitionError(

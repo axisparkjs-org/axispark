@@ -89,11 +89,11 @@ describe('ExecutionEngine', () => {
 
             await engine.execute(context);
 
-            expect(handlerInvoker.invoke).toHaveBeenNthCalledWith(1, before1, context);
+            expect(handlerInvoker.invoke).toHaveBeenNthCalledWith(1, before1, context, expect.any(AbortSignal));
 
-            expect(handlerInvoker.invoke).toHaveBeenNthCalledWith(2, before2, context);
+            expect(handlerInvoker.invoke).toHaveBeenNthCalledWith(2, before2, context, expect.any(AbortSignal));
 
-            expect(handlerInvoker.invoke).toHaveBeenNthCalledWith(3, executionContext, context);
+            expect(handlerInvoker.invoke).toHaveBeenNthCalledWith(3, executionContext, context, expect.any(AbortSignal));
         });
 
         it('should invoke the main execution context after before steps', async () => {
@@ -115,7 +115,7 @@ describe('ExecutionEngine', () => {
 
             expect(handlerInvoker.invoke).toHaveBeenCalledTimes(2);
 
-            expect(handlerInvoker.invoke).toHaveBeenNthCalledWith(2, executionContext, context);
+            expect(handlerInvoker.invoke).toHaveBeenNthCalledWith(2, executionContext, context, expect.any(AbortSignal));
         });
 
         it('should process the result returned by the main handler', async () => {
@@ -907,6 +907,30 @@ describe('ExecutionEngine', () => {
 
             expect(context.signal.aborted).toBe(true);
             expect(context.signal.reason).toBe('cancelled');
+        });
+
+        it('should not run any step nor the handler when the signal is already aborted', async () => {
+            const after = {};
+            context.signal = AbortSignal.abort(new ClientDisconnectedError());
+            planGenerator.plan.mockResolvedValue(plan({ before: [{}], catch: [{ acceptedErrors: [Error] }], after: [after] }));
+            handlerInvoker.invoke.mockImplementation(async (_step, _context, signal) => signal?.throwIfAborted());
+
+            const result = await engine.execute(context);
+
+            expect(result.outcome).toBe('aborted');
+            expect(handlerInvoker.invoke).toHaveBeenCalledTimes(2);
+            expect(handlerInvoker.invoke).toHaveBeenLastCalledWith(after, context);
+        });
+
+        it('should not reach the cache when the signal is aborted in the last before step', async () => {
+            const transport = new AbortController();
+            context.signal = transport.signal;
+            planGenerator.plan.mockResolvedValue(plan({ before: [{}], cache: new CacheDefinition(1_000) }));
+            handlerInvoker.invoke.mockImplementationOnce(async () => transport.abort(new ClientDisconnectedError()));
+
+            await engine.execute(context);
+
+            expect(cacheProcessor.process).not.toHaveBeenCalled();
         });
 
         it('should remove the listener of the signal of the transport when the execution ends', async () => {

@@ -5,6 +5,7 @@ jest.mock('@axisparkjs/common', () => ({
     Metadata: {
         get: jest.fn(),
         define: jest.fn(),
+        append: jest.requireActual('@axisparkjs/common').Metadata.append,
         normalizeTarget: jest.fn((target) => target)
     },
     MetadataKeys: {
@@ -67,39 +68,18 @@ describe('Parameter', () => {
         );
     });
 
-    it('should append existing metadata', () => {
-        (Metadata.get as jest.Mock).mockReturnValue([
-            {
-                parameter: 'existing',
-                field: 'foo',
-                parameterIndex: 0,
-                propertyKey: 'method',
-                target: {}
-            }
-        ]);
-
+    it('should keep the other parameters of the same method', () => {
         class Controller {
-            method(_first: string, @TestParameter('id') _second: unknown) {}
+            method(_first: string, _second: unknown) {}
         }
+        const existing = { parameter: 'existing', field: 'foo', parameterIndex: 0, propertyKey: 'method', target: Controller.prototype };
+        (Metadata.get as jest.Mock).mockReturnValue([existing]);
+
+        TestParameter('id')(Controller.prototype, 'method', 1);
 
         expect(Metadata.define).toHaveBeenCalledWith(
             MetadataKeys.PARAMETER,
-            [
-                {
-                    parameter: 'existing',
-                    field: 'foo',
-                    parameterIndex: 0,
-                    propertyKey: 'method',
-                    target: {}
-                },
-                {
-                    parameter: TestParameterName,
-                    field: 'id',
-                    parameterIndex: 1,
-                    propertyKey: 'method',
-                    target: Controller.prototype
-                }
-            ],
+            [existing, { parameter: TestParameterName, field: 'id', parameterIndex: 1, propertyKey: 'method', target: Controller.prototype }],
             Controller.prototype,
             'method'
         );

@@ -26,12 +26,12 @@ export class JobGenerator implements Generator<Promise<JobDefinition[]>> {
             for (const jobMetadata of jobsMetadata) {
                 // The job methods are called directly, without the execution engine, and receive the abort signal of the execution.
                 const method = async (signal: AbortSignal) => {
-                    const jobInstance = await this.injector.get(jobMetadata.target as ClassType<JobDefinition>);
+                    const jobInstance = await this.injector.get(scheduler as ClassType<JobDefinition>);
                     const jobMethod = (jobInstance[jobMetadata.propertyKey as keyof typeof jobInstance] as MethodType).bind(jobInstance);
                     await jobMethod(signal);
                 };
                 try {
-                    jobs.push(JobDefinition.fromMetadata(jobMetadata, method.bind(this)));
+                    jobs.push(JobDefinition.fromMetadata({ ...jobMetadata, target: scheduler }, method.bind(this)));
                 } catch (error) {
                     // The logger is bound by the plugin after this class is created, so it is not injected in the constructor.
                     const logger = await this.injector.get<Logger>(SCHEDULE_LOGGER);

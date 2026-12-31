@@ -1,11 +1,30 @@
 import { HttpSession } from '@axisparkjs/http';
 import { FastifySessionObject } from '@fastify/session';
 
+/**
+ * The session of a Fastify request. The library replaces the session object of the request in `regenerate()` and `reload()`, so the wrapper
+ * always reads the current one.
+ */
 export class FastifyHttpSession<T extends object = Record<string, unknown>> implements HttpSession<T> {
-    constructor(private readonly session: FastifySessionObject) {
-        if (!(this.session as any).data) {
-            (this.session as any).data = {};
+    private current!: FastifySessionObject;
+
+    /**
+     * Creates the wrapper.
+     * @param request The request that has the session.
+     */
+    constructor(private readonly request: { session?: FastifySessionObject | null }) {}
+
+    /*
+     * `destroy()` removes the session of the request: the last one is used, so the wrapper can still be read. The memory store returns the
+     * stored object, so the data is copied once: the changes are not in the store until the session is saved, and `reload()` discards them.
+     */
+    private get session(): FastifySessionObject {
+        const session = this.request.session ?? this.current;
+        if (session !== this.current) {
+            (session as any).data = { ...(session as any).data };
+            this.current = session;
         }
+        return session;
     }
 
     get id(): string {
@@ -43,7 +62,7 @@ export class FastifyHttpSession<T extends object = Record<string, unknown>> impl
     }
 
     reload(): Promise<void> {
-        return this.session.regenerate().then(() => undefined);
+        return this.session.reload();
     }
 
     regenerate(): Promise<void> {

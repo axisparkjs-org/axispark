@@ -22,7 +22,6 @@ import {
 } from '@axisparkjs/engine';
 import {
     LogHttpRequestInterceptor,
-    LogHttpResponseInterceptor,
     LogHttpErrorFilter,
     LogErrorFilter,
     HealthController,
@@ -47,7 +46,8 @@ import {
     HttpCacheResolver,
     UriVersionResolver,
     HeaderVersionResolver,
-    MediaTypeVersionResolver
+    MediaTypeVersionResolver,
+    CustomVersionResolver
 } from '../implementations';
 
 /**
@@ -118,7 +118,6 @@ export class HttpPlugin extends Plugin {
         const items: [boolean, ClassType][] = [
             [this.options.healthChecks ?? false, HealthController],
             [this.options.logHttpRequests ?? false, LogHttpRequestInterceptor],
-            [this.options.logHttpResponses ?? false, LogHttpResponseInterceptor],
             [this.options.logHttpErrors ?? false, LogHttpErrorFilter],
             [this.options.logErrors ?? false, LogErrorFilter],
             [this.options.rateLimit ?? false, RateLimitGuard],
@@ -174,6 +173,7 @@ export class HttpPlugin extends Plugin {
             VersionProcessor.registerVersion(VersionType.Header, await this.injector.get(HeaderVersionResolver));
             VersionProcessor.registerVersion(VersionType.MediaType, await this.injector.get(MediaTypeVersionResolver));
             VersionProcessor.registerVersion(VersionType.Uri, await this.injector.get(UriVersionResolver));
+            VersionProcessor.registerVersion(VersionType.Custom, await this.injector.get(CustomVersionResolver));
         }
     }
 
@@ -217,7 +217,7 @@ export class HttpPlugin extends Plugin {
     }
 
     async onStop(): Promise<void> {
-        await this.adapter.stop();
+        await this.adapter?.stop();
         await this.logger.info(`Plugin stopped`);
     }
 }

@@ -188,7 +188,7 @@ The errors of the document itself, such as a syntax error, an unknown field or `
 
 - `@Timeout()` works on any field. `timeout: true` gives every field the default of `timeoutOptions.time`. For subscriptions, the timeout covers the execution until the handler returns its iterable, not the life of the subscription.
 - `rateLimit: true` limits the root fields (queries, mutations and subscriptions) per client and field, identified by `rateLimitOptions.by`: `'address'` (default) or a function of the `GraphQLContext`. The `@ResolveField()` methods are never limited, so a list of parents does not consume the limit. `@RateLimit()` changes the limits of a field.
-- `@Cache()` caches the queries by their arguments. The mutations and the `@ResolveField()` methods are cached only with a custom `key`, and the subscriptions never.
+- `@Cache()` caches the queries by their arguments. The operations with credentials (an `Authorization` or `Cookie` header, or `connectionParams` over WebSocket) are not cached without a custom `key`, so the value of a user never reaches another one. To cache per user, include the user in the key: `@Cache({ key: (context) => (context as SecurityContext<User>).data?.id })`. The mutations and the `@ResolveField()` methods are cached only with a custom `key`, and the subscriptions never.
 
 ## Security
 

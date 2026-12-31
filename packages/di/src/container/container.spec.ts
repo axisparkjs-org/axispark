@@ -107,9 +107,9 @@ describe('Container', () => {
 
         expect(spyBind).toHaveBeenCalledWith({
             token,
-            useClass: injectableClass,
-            scope: InjectableScopes.Singleton
+            useExisting: injectableClass
         });
+        expect(spyBind).toHaveBeenCalledWith({ token: injectableClass, useClass: injectableClass, scope: InjectableScopes.Singleton });
     });
 
     it('should bind a constructor as a class provider', () => {

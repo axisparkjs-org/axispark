@@ -1,5 +1,6 @@
 import { Metadata, MetadataKeys } from '@axisparkjs/common';
 import { TimeoutMetadata } from '../metadata';
+import { TimeoutValidator } from '../timeout/timeout-validator';
 
 function defineTimeout(metadata: TimeoutMetadata, target: any, propertyKey?: string | symbol): void {
     if (propertyKey !== undefined) {
@@ -14,16 +15,12 @@ function defineTimeout(metadata: TimeoutMetadata, target: any, propertyKey?: str
 /**
  * A decorator for defining a timeout for a method or class.
  * The timeout of a method takes precedence over the timeout of its class, and both take precedence over the default timeout of the transport.
- * @param time The timeout duration in milliseconds. It must be a number greater than 0.
+ * @param time The timeout duration in milliseconds. It must be a number greater than 0, up to 2147483647 (about 24.8 days), the limit of the timers of Node.js.
  * @returns A timeout decorator.
- * @throws An error when the time is not a number greater than 0. Use `@NoTimeout()` to disable the timeout.
+ * @throws {InvalidTimeoutError} When the time is not in that range, also for `Infinity`. Use `@NoTimeout()` to disable the timeout.
  */
 export function Timeout(time: number): MethodDecorator & ClassDecorator {
-    if (typeof time !== 'number' || Number.isNaN(time) || time <= 0) {
-        throw new Error(
-            `Invalid timeout '${time}': the time of @Timeout() must be a number of milliseconds greater than 0. Use @NoTimeout() to disable the timeout.`
-        );
-    }
+    TimeoutValidator.validate(time, 'the time of @Timeout()', 'Use @NoTimeout() to disable the timeout.');
 
     return function (target: any, propertyKey?: string | symbol) {
         const metadata: TimeoutMetadata = {

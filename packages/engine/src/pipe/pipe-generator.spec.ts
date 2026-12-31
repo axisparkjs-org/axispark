@@ -177,6 +177,7 @@ describe('PipeGenerator', () => {
                 .mockReturnValueOnce([])
                 .mockReturnValueOnce([
                     {
+                        target: Controller,
                         pipeScope: PipeScope.Parameter,
                         parameterIndex: 0,
                         steps: [
@@ -216,6 +217,7 @@ describe('PipeGenerator', () => {
                 // parameter pipes
                 .mockReturnValueOnce([
                     {
+                        target: Controller,
                         pipeScope: PipeScope.Parameter,
                         parameterIndex: 0,
                         steps: [
@@ -269,6 +271,7 @@ describe('PipeGenerator', () => {
                 ])
                 .mockReturnValueOnce([
                     {
+                        target: Controller,
                         pipeScope: PipeScope.Parameter,
                         parameterIndex: 0,
                         steps: [

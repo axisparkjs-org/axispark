@@ -11,6 +11,7 @@ The complete guide is in the [MCP Plugin documentation](https://axisparkjs.com/d
 - Publishes the JSON Schema of each tool input, generated from the `class-validator` class of its `@McpArgs()` parameter.
 - Runs every request through the AxiSpark.js engine pipeline, so pipes such as `ValidateSchema()`, filters and timeouts work as in HTTP and WebSocket.
 - Converts the returned values into MCP content, with `McpResults` helpers for images, audio, resources and prompt messages, and returns errors without closing the session.
+- Hides the message of the unexpected errors from the clients, which receive `Internal server error`, and logs the original error. The errors created on purpose, such as `McpError` and the validation errors, keep their message. Set `maskErrors: false` to send every message.
 - Serves the protocol over stdio or Streamable HTTP, on its own port or mounted on the HTTP plugin server.
 
 ## Install and register

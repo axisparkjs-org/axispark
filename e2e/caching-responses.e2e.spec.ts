@@ -200,6 +200,7 @@ describe('Caching Responses App (Redis)', () => {
     it('should evict the entries of every instance', async () => {
         const before = await json('http://localhost:3011/api/products/2');
         expect(await json('http://localhost:3011/api/products/2')).toEqual(before);
+        const generation = await redis.get('caching-responses:cache:gen:ProductController.find');
 
         await fetch('http://localhost:3010/api/products/2/price', {
             method: 'POST',
@@ -210,6 +211,6 @@ describe('Caching Responses App (Redis)', () => {
 
         expect(after.body.price).toBe(25);
         expect(after.body.calls).toBeGreaterThan(before.body.calls);
-        expect(await redis.get('caching-responses:cache:gen:ProductController.find')).toBe('1');
+        expect(await redis.get('caching-responses:cache:gen:ProductController.find')).not.toBe(generation);
     });
 });

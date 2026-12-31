@@ -30,7 +30,7 @@ export class WebSocketEventGenerator implements Generator<WebSocketEventDefiniti
 
             for (const eventMetadata of eventsMetadata) {
                 const eventDefinition: WebSocketEventDefinition = new WebSocketEventDefinition(
-                    eventMetadata.target,
+                    websocket,
                     eventMetadata.propertyKey,
                     this.normalizeNamespace(websocketMetadata.namespace),
                     eventMetadata.event,

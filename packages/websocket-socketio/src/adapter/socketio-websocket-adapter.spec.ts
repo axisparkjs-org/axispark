@@ -12,6 +12,7 @@ jest.mock('socket.io', () => ({
                 }
                 return namespaces.get(name);
             }),
+            engine: {},
             listen: jest.fn(),
             close: jest.fn().mockResolvedValue(undefined)
         };
@@ -24,6 +25,15 @@ describe('SocketIOWebSocketAdapter', () => {
         adapter.initialize?.();
         return { adapter, io: (adapter as any).io as jest.Mocked<Server> };
     };
+
+    it('stops without errors when it was not initialized or did not start listening', async () => {
+        await expect(new SocketIOWebSocketAdapter({} as any).stop()).resolves.toBeUndefined();
+
+        const { adapter, io } = createAdapter({ useHttpPluginServer: false });
+        (io as any).engine = undefined;
+        await expect(adapter.stop()).resolves.toBeUndefined();
+        expect(io.close).not.toHaveBeenCalled();
+    });
 
     it('initializes with the HTTP server and Socket.IO options', () => {
         const httpServer = {} as any;
