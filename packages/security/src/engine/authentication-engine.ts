@@ -6,16 +6,15 @@ import { SecurityContext } from '../types/security-context';
 import { MetadataKeys } from '@axisparkjs/common';
 import { Authenticator, AuthenticatorType } from '../types';
 import { ExecutionTransport } from '@axisparkjs/engine';
-import { Metadata } from '@axisparkjs/common';
-import { SecuredMetadata } from '../metadata/secured-metadata';
+import { SecuredTargets } from './secured-targets';
 
 /**
  * Runs the configured authenticators against an execution context and records
  * the first successful result in its {@link SecurityContext}.
  *
  * The engine also marks the context as secured when it finds `@Secured()`
- * metadata on the target class or method. This lets the guards enforce
- * authentication even when no authorization policies are configured.
+ * metadata on the target class or method. The guards read the metadata
+ * themselves, so they do not depend on this engine to enforce it.
  *
  * Authentication is attempted in configured order. An authenticator succeeds
  * only when it returns a truthy value; `undefined`, `null`, `false`, `0`, and
@@ -48,11 +47,7 @@ export class AuthenticationEngine implements Executable {
      */
     async execute(context: SecurityContext): Promise<void> {
         const authenticatorOptions = this.securityOptions.authenticator;
-        const securedMetadataClass = Metadata.get<SecuredMetadata>(MetadataKeys.SECURED, context.target);
-        const securedMetadata = Metadata.get<SecuredMetadata>(MetadataKeys.SECURED, context.target, context.propertyKey);
-        if (securedMetadataClass !== undefined || securedMetadata !== undefined) {
-            context.securedMethod = true;
-        }
+        if (SecuredTargets.isSecured(context.target, context.propertyKey)) context.securedMethod = true;
 
         const authenticators: AuthenticatorType[] =
             authenticatorOptions?.strategy === 'selected'
