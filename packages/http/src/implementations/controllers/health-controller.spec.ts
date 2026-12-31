@@ -86,21 +86,14 @@ describe('HealthController', () => {
     });
 
     describe('getLiveness', () => {
-        it('should return app health', async () => {
-            healthEngine.checkApp.mockResolvedValue({
-                component: 'app',
-                status: HealthStatus.Healthy,
-                timestamp: new Date().toISOString()
-            });
-
-            const result = await controller.getLiveness();
-
-            expect(healthEngine.checkApp).toHaveBeenCalled();
-
-            expect(result).toEqual({
+        it('should return healthy without running any check', () => {
+            expect(controller.getLiveness()).toEqual({
                 status: HealthStatus.Healthy,
                 timestamp: expect.any(String)
             });
+
+            expect(healthEngine.checkApp).not.toHaveBeenCalled();
+            expect(healthEngine.checkAll).not.toHaveBeenCalled();
         });
     });
 

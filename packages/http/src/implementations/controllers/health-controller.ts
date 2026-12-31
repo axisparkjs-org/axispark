@@ -33,14 +33,14 @@ export class HealthController {
     }
 
     /**
-     * Gets the liveness status of the application.
-     * @returns A promise resolving to the liveness status.
+     * Tells that the process can answer. It does not run the health checks: a dependency that is slow or down is not fixed by restarting the
+     * application, which is what an orchestrator does when this endpoint fails.
+     * @returns The liveness status, always healthy.
      */
     @Get('/liveness')
     @HttpCode(200)
-    public async getLiveness() {
-        const appHealth = await this.healthEngine.checkApp();
-        return { status: appHealth.status, timestamp: new Date().toISOString() };
+    public getLiveness() {
+        return { status: HealthStatus.Healthy, timestamp: new Date().toISOString() };
     }
 
     /**
