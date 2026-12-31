@@ -1,6 +1,6 @@
 {
     "name": "@axisparkjs/graphql",
-    "version": "1.6.1",
+    "version": "1.7.0",
     "description": "AxiSpark.js - The Ultimate Node.js Framework - @axisparkjs/graphql",
     "author": "Pablo Gálvez Ortuño",
     "license": "Apache-2.0",
@@ -47,13 +47,13 @@
         "node": ">= 24"
     },
     "dependencies": {
-        "@axisparkjs/common": "1.6.1",
-        "@axisparkjs/core": "1.6.1",
-        "@axisparkjs/di": "1.6.1",
-        "@axisparkjs/engine": "1.6.1",
-        "@axisparkjs/http": "1.6.1",
-        "@axisparkjs/logger": "1.6.1",
-        "@axisparkjs/store": "1.6.1",
+        "@axisparkjs/common": "1.7.0",
+        "@axisparkjs/core": "1.7.0",
+        "@axisparkjs/di": "1.7.0",
+        "@axisparkjs/engine": "1.7.0",
+        "@axisparkjs/http": "1.7.0",
+        "@axisparkjs/logger": "1.7.0",
+        "@axisparkjs/store": "1.7.0",
         "graphql-http": "^1.23.3",
         "graphql-ws": "^6.5.0",
         "ws": "^8.23.4",
