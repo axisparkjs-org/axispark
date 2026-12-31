@@ -82,6 +82,18 @@ describe.each([
         expect(await namedResponse.json()).toEqual({ surface: 'named-tenant' });
     });
 
+    it.each([
+        ['admin.example.test', 'admin-home'],
+        ['www.example.test', 'home'],
+        ['acme.example.test', 'tenant-home'],
+        ['other.test', 'home']
+    ])('selects the controller with the most specific host that matches %s', async (host, surface) => {
+        const response = await getJson(`${baseUrl}/home`, host);
+
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ surface });
+    });
+
     it('returns 404 for unmatched hosts and keeps unrestricted routes available', async () => {
         const unmatchedResponse = await getJson(`${baseUrl}/users`, 'unknown.example.test');
         expect(unmatchedResponse.status).toBe(404);
