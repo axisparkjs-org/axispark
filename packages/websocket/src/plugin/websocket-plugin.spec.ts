@@ -26,6 +26,9 @@ describe('WebSocketPlugin', () => {
     it('requires options', async () => {
         await expect(createPlugin().plugin.onRegister({} as any)).rejects.toThrow();
     });
+    it('stops without errors when onRegister failed before creating the adapter', async () => {
+        await expect(createPlugin().plugin.onStop()).resolves.toBeUndefined();
+    });
     it('registers bindings and implementations, then starts and stops the adapter', async () => {
         const test = createPlugin();
         await test.plugin.onRegister(test.context as any, test.options);

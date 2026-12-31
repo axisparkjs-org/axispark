@@ -217,7 +217,7 @@ export class HttpPlugin extends Plugin {
     }
 
     async onStop(): Promise<void> {
-        await this.adapter.stop();
+        await this.adapter?.stop();
         await this.logger.info(`Plugin stopped`);
     }
 }
