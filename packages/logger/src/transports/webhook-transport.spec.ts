@@ -25,7 +25,7 @@ describe('WebhookTransport', () => {
             minLevel: LogLevel.Info
         });
 
-        global.fetch = jest.fn().mockResolvedValue({} as Response);
+        global.fetch = jest.fn().mockImplementation(async () => new Response());
     });
 
     afterEach(() => {

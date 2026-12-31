@@ -7,6 +7,7 @@ import type { ExecutionContext } from '../execution/execution-context';
 import type { ExecutionTransport } from '../execution/execution-transport';
 import { ResultDefinition } from '../result';
 import { CacheDefinition } from './cache-definition';
+import { CacheGenerations } from './cache-generations';
 import { CacheResolver } from './cache-resolver';
 import { CacheInstrumentation, CacheOutcome } from './cache-instrumentation';
 
@@ -21,8 +22,9 @@ interface CacheEntry {
  * `<transport>:<Class>.<method>:<generation>:<key>`, so two handlers never share entries. `<Class>` is the `ClassIdentifier` of the class, so
  * two classes with the same name never share entries either.
  *
- * The generation of a handler is a counter kept in the store with the key `gen:<Class>.<method>`. `evict()` increments it, so the old
+ * The generation of a handler is a random id kept in the store with the key `gen:<Class>.<method>`. `evict()` replaces it, so the old
  * entries are never read again and expire with their time to live. It works with every `CacheStore`, without deleting keys by prefix.
+ * When the store removes the generation to free space, a new one is created, so an evicted entry never comes back.
  * The generation read from each store is kept in memory for one second by default (see `setGenerationTtl()`), so a cache hit costs one
  * store read instead of two. `evict()` updates the generation kept in memory immediately, so the process that evicts never reads the old
  * entries; other processes that share the store (such as replicas with Redis) read the new generation when their copy expires.
@@ -40,8 +42,7 @@ export class CacheProcessor implements Processable {
     private static readonly resolvers = new Map<ExecutionTransport, CacheResolver>();
     private static readonly stores = new Map<ExecutionTransport, CacheStore>();
     private static readonly lastWarnings = new Map<ExecutionTransport, number>();
-    private static readonly generations = new WeakMap<CacheStore, Map<string, { generation: number; expiresAt: number }>>();
-    private static generationTtl = 1_000;
+    private static readonly generations = new CacheGenerations();
     private static instrumentation?: CacheInstrumentation;
 
     private readonly logger: Logger;
@@ -82,7 +83,7 @@ export class CacheProcessor implements Processable {
      * @param ttl The time to live of the generations kept in memory, in milliseconds.
      */
     public static setGenerationTtl(ttl: number): void {
-        this.generationTtl = Math.max(0, ttl);
+        this.generations.setTtl(ttl);
     }
 
     /**
@@ -167,17 +168,13 @@ export class CacheProcessor implements Processable {
      * @param target The class of the handler.
      * @param propertyKey The method of the handler.
      * @param key The key of one request, as returned by the resolver of the transport or the custom `key` of `@Cache()`.
-     * Without it, every result of the handler is evicted by incrementing its generation.
+     * Without it, every result of the handler is evicted by replacing its generation.
      */
     public async evict(target: ClassType, propertyKey: string | symbol, key?: string): Promise<void> {
         const handler = CacheProcessor.handlerOf(target, propertyKey);
 
         if (key === undefined) {
-            for (const store of new Set(CacheProcessor.stores.values())) {
-                const generation = await CacheProcessor.readGeneration(store, handler);
-                await store.set(CacheProcessor.generationKey(handler), generation + 1);
-                CacheProcessor.keepGeneration(store, handler, generation + 1);
-            }
+            for (const store of new Set(CacheProcessor.stores.values())) await CacheProcessor.generations.renew(store, handler);
             return;
         }
 
@@ -187,7 +184,7 @@ export class CacheProcessor implements Processable {
     }
 
     private async getKey(store: CacheStore, transport: ExecutionTransport, handler: string, key: string): Promise<string> {
-        const generation = await CacheProcessor.getGeneration(store, handler);
+        const generation = await CacheProcessor.generations.get(store, handler);
         return `${transport}:${handler}:${generation}:${key}`;
     }
 
@@ -204,33 +201,6 @@ export class CacheProcessor implements Processable {
 
     private static report(context: ExecutionContext, outcome: CacheOutcome): void {
         this.instrumentation?.request(context, outcome);
-    }
-
-    private static async getGeneration(store: CacheStore, handler: string): Promise<number> {
-        const kept = this.generations.get(store)?.get(handler);
-        if (kept && kept.expiresAt > Date.now()) return kept.generation;
-
-        const generation = await this.readGeneration(store, handler);
-        this.keepGeneration(store, handler, generation);
-        return generation;
-    }
-
-    private static async readGeneration(store: CacheStore, handler: string): Promise<number> {
-        const generation = await store.get<number>(this.generationKey(handler));
-        return typeof generation === 'number' ? generation : 0;
-    }
-
-    private static keepGeneration(store: CacheStore, handler: string, generation: number): void {
-        let generations = this.generations.get(store);
-        if (!generations) {
-            generations = new Map();
-            this.generations.set(store, generations);
-        }
-        generations.set(handler, { generation, expiresAt: Date.now() + this.generationTtl });
-    }
-
-    private static generationKey(handler: string): string {
-        return `gen:${handler}`;
     }
 
     private static handlerOf(target: ClassType, propertyKey: string | symbol): string {

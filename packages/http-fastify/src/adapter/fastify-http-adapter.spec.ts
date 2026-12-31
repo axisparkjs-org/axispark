@@ -317,7 +317,7 @@ describe('FastifyHttpAdapter', () => {
             const first = context.session;
             expect(first).toBeInstanceOf(FastifyHttpSession);
             expect(context.session).toBe(first);
-            expect(fastifySession.data).toEqual({});
+            expect(first.data).toEqual({});
         });
 
         it('should delegate host-based dispatch to the framework route handler', async () => {

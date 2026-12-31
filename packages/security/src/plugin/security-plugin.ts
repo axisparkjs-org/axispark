@@ -4,6 +4,8 @@ import { SecurityPluginOptions } from './security-plugin-options';
 import { SECURITY_LOGGER, SECURITY_OPTIONS } from '../di';
 import { PluginNotConfiguredError } from '@axisparkjs/core';
 import { Injectable } from '@axisparkjs/di';
+import { ExecutionTransport } from '@axisparkjs/engine';
+import { SecuredTargets } from '../engine/secured-targets';
 
 /**
  * Registers security configuration and lifecycle integration with AxiSpark.
@@ -48,8 +50,19 @@ export class SecurityPlugin extends Plugin {
         this.context.container.bind({ token: SECURITY_LOGGER, useValue: this.logger });
     }
 
-    /** Logs that the security plugin has started. */
+    /** Warns about the secured handlers that reject every call because their transport does not run the authenticators. */
+    private async warnExcludedHandlers(): Promise<void> {
+        const transports = this.options.authenticator?.transports ?? [ExecutionTransport.All];
+        for (const { transport, target } of SecuredTargets.getExcluded(transports)) {
+            await this.logger.warn(
+                `${target.name} has @Secured() handlers, but 'authenticator.transports' does not include '${transport}': every call to them is rejected`
+            );
+        }
+    }
+
+    /** Checks the secured handlers and logs that the security plugin has started. */
     async onStart(): Promise<void> {
+        await this.warnExcludedHandlers();
         await this.logger.info(`Plugin started`);
     }
 

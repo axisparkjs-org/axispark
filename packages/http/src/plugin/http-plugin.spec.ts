@@ -8,7 +8,7 @@ import { HTTP_ADAPTER, HTTP_LOGGER, HTTP_OPTIONS } from '../di/tokens';
 import { HttpPluginOptions } from './http-plugin-options';
 import { FileUploadGuard, HealthController, HostGuard, RateLimitGuard, VersionGuard } from '../implementations';
 import { LogErrorFilter, LogHttpErrorFilter } from '../implementations/filters';
-import { LogHttpRequestInterceptor, LogHttpResponseInterceptor } from '../implementations';
+import { LogHttpRequestInterceptor } from '../implementations';
 import { HttpCacheResolver, HttpRateLimitResolver, HttpResultResolver, HttpTimeoutResolver } from '../implementations';
 import {
     CacheGenerator,
@@ -354,7 +354,6 @@ describe('HttpPlugin', () => {
         it.each([
             ['healthChecks', HealthController],
             ['logHttpRequests', LogHttpRequestInterceptor],
-            ['logHttpResponses', LogHttpResponseInterceptor],
             ['logHttpErrors', LogHttpErrorFilter],
             ['logErrors', LogErrorFilter],
             ['rateLimit', RateLimitGuard],
@@ -554,7 +553,9 @@ describe('HttpPlugin', () => {
 
             expect(VersionProcessor.registerVersion).toHaveBeenCalledWith(VersionType.Uri, expect.anything());
 
-            expect(VersionProcessor.registerVersion).toHaveBeenCalledTimes(3);
+            expect(VersionProcessor.registerVersion).toHaveBeenCalledWith(VersionType.Custom, expect.anything());
+
+            expect(VersionProcessor.registerVersion).toHaveBeenCalledTimes(4);
         });
 
         it('should not register version resolvers when version is disabled', async () => {
@@ -655,6 +656,10 @@ describe('HttpPlugin', () => {
             expect(provider).toHaveBeenCalledWith('cache', context);
             expect(CacheProcessor.registerCacheStore).toHaveBeenCalledWith(ExecutionTransport.Http, store);
         });
+    });
+
+    it('should stop without errors when onRegister failed before creating its resources', async () => {
+        await expect(plugin.onStop()).resolves.toBeUndefined();
     });
 
     describe('onStop', () => {

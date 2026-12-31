@@ -82,7 +82,7 @@ describe.each([
         );
     });
 
-    it('should handle GET requests to /health/liveness', async () => {
+    it('should answer healthy in /health/liveness, although the application is not healthy', async () => {
         const response = await fetch(`${E2eTestFactory.url}/api/health/liveness`, {
             method: 'GET'
         });
@@ -90,7 +90,7 @@ describe.each([
         const data = await response.json();
         expect(data).toEqual(
             expect.objectContaining({
-                status: 'unhealthy',
+                status: 'healthy',
                 timestamp: expect.any(String)
             })
         );

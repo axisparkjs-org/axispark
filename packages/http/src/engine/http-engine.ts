@@ -101,8 +101,9 @@ export class HttpEngine implements Executable {
         filledContext.version = versionDefinition;
         filledContext.error = undefined;
 
+        let result: ExecutionResult;
         try {
-            return await this.executionEngine.execute(filledContext);
+            result = await this.executionEngine.execute(filledContext);
         } catch (error) {
             if (!filledContext.response.isCommitted()) {
                 await new ErrorHttpResult(new InternalServerError('Internal server error')).process(filledContext);
@@ -112,8 +113,16 @@ export class HttpEngine implements Executable {
                 const { name, message } = error as Error;
                 await this.logger.error(`Error while sending the response of ${route}: ${name} -> ${message}`, error as Error);
             }
-            return { outcome: this.isAbandoned(filledContext.signal) ? 'aborted' : 'error', error: error as Error, cacheHit: false };
+            result = { outcome: this.isAbandoned(filledContext.signal) ? 'aborted' : 'error', error: error as Error, cacheHit: false };
         }
+        await this.logResponse(filledContext);
+        return result;
+    }
+
+    // It runs after the result is processed, so the status code is final. A client that disconnected before the response receives none.
+    private async logResponse({ request, response }: HttpContext): Promise<void> {
+        if (!this.options.logHttpResponses || !response.isCommitted()) return;
+        await this.logger.info(`HTTP Response: ${response.statusCode} ${request.path}`);
     }
 
     // The client stopped waiting while the response was sent, so its status code is not meaningful.

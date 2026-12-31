@@ -6,3 +6,4 @@ export * from './rate-limit';
 export * from './parameter';
 export * from './pipe';
 export * from './cache';
+export * from './nested-schema';

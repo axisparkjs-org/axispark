@@ -20,6 +20,28 @@ export class SessionController {
         return session.data['data'];
     }
 
+    // A new session after the login prevents session fixation: the id known before the login is not valid anymore.
+    @Post('login')
+    async login(@Session() session: HttpSession, @Body() body: { user: string }) {
+        await session.regenerate();
+        session.set('user', body.user);
+        await session.save();
+        return { id: session.id };
+    }
+
+    @Get('me')
+    me(@Session() session: HttpSession) {
+        return { id: session.id, user: session.get('user') ?? null };
+    }
+
+    // Reads the session again from the store, so the changes that are not saved are lost.
+    @Post('reload')
+    async reload(@Session() session: HttpSession) {
+        session.set('user', 'not saved');
+        await session.reload();
+        return { id: session.id, user: session.get('user') ?? null };
+    }
+
     @Delete('data')
     deleteSessionData(@Session() session: HttpSession) {
         session.delete('data');

@@ -112,11 +112,17 @@ export class SchedulerRunner {
     }
 
     /**
-     * Starts all jobs.
+     * Starts all jobs. A job that cannot be scheduled is logged and does not prevent the others from starting.
      * @param jobs The jobs to start.
      */
     startAll(jobs: JobDefinition[]): void {
-        jobs.forEach((job) => this.start(job));
+        for (const job of jobs) {
+            try {
+                this.start(job);
+            } catch (error) {
+                this.logger.error(`Job ${job.name} could not be started`, error as Error);
+            }
+        }
     }
 
     /**

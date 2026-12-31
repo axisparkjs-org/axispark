@@ -150,7 +150,8 @@ export abstract class JobDefinition implements Executable {
             case JobType.Interval:
                 return new IntervalJobDefinition(metadata.name, metadata.value as number, execute, metadata.disabled);
             case JobType.Date:
-                return new DateJobDefinition(metadata.name, metadata.value as Date, execute, metadata.disabled);
+                // The date of a decorator is in the past when the application restarts after it: the job is registered, but it never runs.
+                return new DateJobDefinition(metadata.name, metadata.value as Date, execute, metadata.disabled, true);
             case JobType.Timeout:
                 return new TimeoutJobDefinition(metadata.name, metadata.value as number, execute, metadata.disabled);
         }
@@ -207,9 +208,17 @@ export class DateJobDefinition extends JobDefinition {
     readonly type: JobType = JobType.Date;
     protected readonly trigger: JobTrigger;
 
-    constructor(name: string, date: Date, execute: JobFunction, initiallyDisabled?: boolean) {
+    /**
+     * Creates a date job.
+     * @param name The unique name of the job.
+     * @param date The date of the execution.
+     * @param execute The function of the job.
+     * @param initiallyDisabled Whether the job does not start with the application.
+     * @param allowPast Whether the date can be in the past, so the job never runs. By default, it throws a `JobError`.
+     */
+    constructor(name: string, date: Date, execute: JobFunction, initiallyDisabled?: boolean, allowPast = false) {
         super(name, execute, initiallyDisabled);
-        this.trigger = new DateJobTrigger(date);
+        this.trigger = new DateJobTrigger(date, allowPast);
     }
 
     /**

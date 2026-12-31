@@ -126,8 +126,17 @@ export class IntervalJobTrigger extends JobTrigger {
  * A class representing a date-based job trigger.
  */
 export class DateJobTrigger extends JobTrigger {
-    constructor(public readonly date: Date) {
-        if (date.getTime() <= Date.now()) throw new JobError(`Date must be in the future, got: ${date}`);
+    /**
+     * Creates the trigger.
+     * @param date The date of the execution.
+     * @param allowPast Whether the date can be in the past, so the job never runs. Defaults to `false`.
+     */
+    constructor(
+        public readonly date: Date,
+        allowPast = false
+    ) {
+        if (Number.isNaN(date.getTime())) throw new JobError('Date must be valid');
+        if (!allowPast && date.getTime() <= Date.now()) throw new JobError(`Date must be in the future, got: ${date}`);
         super();
     }
 

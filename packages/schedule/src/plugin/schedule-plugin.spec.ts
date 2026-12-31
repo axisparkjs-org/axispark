@@ -21,11 +21,12 @@ describe('SchedulePlugin', () => {
         logger = {
             child: jest.fn().mockReturnThis(),
             info: jest.fn().mockResolvedValue(undefined),
-            debug: jest.fn().mockResolvedValue(undefined)
+            debug: jest.fn().mockResolvedValue(undefined),
+            error: jest.fn().mockResolvedValue(undefined)
         };
 
         scheduler = {
-            registerJobs: jest.fn(),
+            registerJob: jest.fn(),
             startAllJobs: jest.fn(),
             stopAllJobs: jest.fn(),
             startJob: jest.fn(),
@@ -70,7 +71,20 @@ describe('SchedulePlugin', () => {
             expect(jobGenerator.generate).toHaveBeenCalled();
             expect(jobGenerator.generate).toHaveBeenCalledWith();
             expect(injector.get).toHaveBeenCalledWith(SchedulerService);
-            expect(scheduler.registerJobs).toHaveBeenCalledWith(jobs);
+            expect(scheduler.registerJob.mock.calls).toEqual(jobs.map((job) => [job]));
+        });
+
+        it('should log a job that cannot be registered and register the others', async () => {
+            const error = new Error('Job with name "job1" is already registered.');
+            scheduler.registerJob.mockImplementationOnce(() => {
+                throw error;
+            });
+
+            await plugin.onRegister(context);
+
+            expect(logger.error).toHaveBeenCalledWith('Job job1 could not be registered', error);
+            expect(scheduler.registerJob).toHaveBeenCalledWith(jobs[1]);
+            expect(logger.info).toHaveBeenCalledWith('Plugin registered');
         });
 
         it('should log plugin registration', async () => {
@@ -120,6 +134,10 @@ describe('SchedulePlugin', () => {
             expect(scheduler.useLockStore).toHaveBeenCalledWith(store);
             expect(scheduler.startAllJobs).toHaveBeenCalledWith(true);
         });
+    });
+
+    it('should stop without errors when onRegister failed before creating its resources', async () => {
+        await expect(plugin.onStop()).resolves.toBeUndefined();
     });
 
     describe('onStop', () => {

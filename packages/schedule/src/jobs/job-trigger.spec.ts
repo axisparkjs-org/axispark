@@ -143,6 +143,14 @@ describe('IntervalJobTrigger', () => {
 });
 
 describe('DateJobTrigger', () => {
+    it('should throw for an invalid date', () => {
+        expect(() => new DateJobTrigger(new Date('invalid'), true)).toThrow(JobError);
+    });
+
+    it('should have no executions when a date in the past is allowed', () => {
+        expect(new DateJobTrigger(new Date(Date.now() - 1000), true).getNextExecutionTime()).toBeUndefined();
+    });
+
     it('should throw when the date is in the past', () => {
         expect(() => new DateJobTrigger(new Date(Date.now() - 1000))).toThrow(JobError);
     });

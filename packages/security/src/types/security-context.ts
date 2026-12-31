@@ -15,7 +15,7 @@ import { AuthorizationDecision } from './authorization-policy';
  * @template T Shape of the application-defined identity/claims value.
  */
 export interface SecurityContext<T = unknown> extends ExecutionContext {
-    /** True when the target class or method has `@Secured()` metadata. */
+    /** True when the target class or method has `@Secured()` metadata. It is only set on the transports that run the authenticators. */
     securedMethod: boolean;
     /** Whether an authenticator has returned a truthy identity value. */
     authenticated: boolean;

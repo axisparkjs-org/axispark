@@ -128,6 +128,22 @@ describe.each([
         expect(allowed.body).toEqual({ data: { me: { name: 'Ada' } } });
     });
 
+    it('should not return the cached value of a user to another one', async () => {
+        const ask = async (field: string, token: string) => (await query({ query: `{ ${field} }` }, { Authorization: token })).body.data?.[field] as string;
+
+        // The anonymous value is cached, and it is not returned to the authenticated users either.
+        await query({ query: '{ currentUser }' });
+        expect(await ask('currentUser', 'Ada')).toBe('user Ada');
+        expect(await ask('currentUser', 'Grace')).toBe('user Grace');
+        // The parameters of the WebSocket connection are credentials too.
+        expect(await subscribe({ query: '{ currentUser }' }, 1)).toEqual([{ data: { currentUser: 'user secret' } }]);
+        expect((await query({ query: '{ currentUser }' })).body.data).toEqual({ currentUser: 'user anonymous' });
+
+        const first = await ask('lastAccess', 'Ada');
+        expect(await ask('lastAccess', 'Grace')).toMatch(/^Grace at/);
+        expect(await ask('lastAccess', 'Ada')).toBe(first);
+    });
+
     it('should apply the timeouts', async () => {
         const { body } = await query({ query: '{ slow }' });
 

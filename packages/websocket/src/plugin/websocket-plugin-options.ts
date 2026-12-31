@@ -91,4 +91,10 @@ export interface WebSocketPluginOptions extends PluginOptions {
      * The default rate limits of the WebSocket events and their store.
      */
     rateLimitOptions?: WebSocketRateLimitOptions;
+    /**
+     * Whether the message of the unexpected errors is replaced by `Internal server error` in the responses, so internal details do not reach
+     * the clients. The original errors are logged. The errors created on purpose, such as `WebSocketError` and the validation errors, keep their
+     * message. Defaults to true.
+     */
+    maskErrors?: boolean;
 }
