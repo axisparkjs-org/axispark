@@ -8,16 +8,13 @@ import { WebSocketEventMetadata } from '../metadata';
  */
 export function WebSocketEvent(event: string | RegExp): MethodDecorator {
     return (target, propertyKey) => {
-        const routes = Metadata.get<WebSocketEventMetadata[]>(MetadataKeys.WEBSOCKET_EVENT, target) ?? [];
-
         const metadata: WebSocketEventMetadata = {
             target: Metadata.normalizeTarget(target),
             propertyKey,
             event
         };
-        routes.push(metadata);
 
-        Metadata.define(MetadataKeys.WEBSOCKET_EVENT, routes, target);
+        Metadata.append(MetadataKeys.WEBSOCKET_EVENT, metadata, target, undefined, (inherited) => inherited.propertyKey === propertyKey);
         Metadata.define(MetadataKeys.WEBSOCKET_EVENT, metadata, target, propertyKey);
     };
 }
