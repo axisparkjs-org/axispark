@@ -1,6 +1,6 @@
 import { HttpRequest } from '../../types';
 import { VersionResolver } from '../../version';
-import { HeaderVersionOptions, MediaTypeVersionOptions, UriVersionOptions } from '../../plugin/http-plugin-options';
+import { CustomVersionOptions, HeaderVersionOptions, MediaTypeVersionOptions, UriVersionOptions } from '../../plugin/http-plugin-options';
 import { Injectable } from '@axisparkjs/di';
 
 /**
@@ -39,5 +39,15 @@ export class MediaTypeVersionResolver implements VersionResolver {
 export class UriVersionResolver implements VersionResolver {
     resolve(req: HttpRequest, _options: UriVersionOptions): string | undefined {
         return req.params['version'] as string | undefined;
+    }
+}
+
+/**
+ * A resolver that gets the API version from the function of the options.
+ */
+@Injectable()
+export class CustomVersionResolver implements VersionResolver {
+    resolve(req: HttpRequest, options: CustomVersionOptions): string | undefined {
+        return options.resolver(req);
     }
 }

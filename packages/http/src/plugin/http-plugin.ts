@@ -47,7 +47,8 @@ import {
     HttpCacheResolver,
     UriVersionResolver,
     HeaderVersionResolver,
-    MediaTypeVersionResolver
+    MediaTypeVersionResolver,
+    CustomVersionResolver
 } from '../implementations';
 
 /**
@@ -174,6 +175,7 @@ export class HttpPlugin extends Plugin {
             VersionProcessor.registerVersion(VersionType.Header, await this.injector.get(HeaderVersionResolver));
             VersionProcessor.registerVersion(VersionType.MediaType, await this.injector.get(MediaTypeVersionResolver));
             VersionProcessor.registerVersion(VersionType.Uri, await this.injector.get(UriVersionResolver));
+            VersionProcessor.registerVersion(VersionType.Custom, await this.injector.get(CustomVersionResolver));
         }
     }
 
