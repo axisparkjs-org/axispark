@@ -91,7 +91,9 @@ describe('CacheProcessor', () => {
         await processor.process(new CacheDefinition(30_000), context(), async () => 'value');
 
         expect(mockStore.get).toHaveBeenCalledWith('gen:ProductController.find');
-        expect(mockStore.set).toHaveBeenCalledWith('http:ProductController.find:0:GET /products/1', { value: 'value' }, 30_000);
+        const [generationKey, generation] = mockStore.set.mock.calls[0];
+        expect(generationKey).toBe('gen:ProductController.find');
+        expect(mockStore.set).toHaveBeenCalledWith(`http:ProductController.find:${generation}:GET /products/1`, { value: 'value' }, 30_000);
     });
 
     it('passes the context and the definition to the resolver', async () => {
@@ -197,29 +199,33 @@ describe('CacheProcessor', () => {
     });
 
     describe('evict', () => {
-        it('evicts every entry of a handler by incrementing its generation', async () => {
+        it('evicts every entry of a handler by replacing its generation', async () => {
             const definition = new CacheDefinition(1_000);
             const invoke = jest.fn().mockResolvedValueOnce('first').mockResolvedValueOnce('second');
             await processor.process(definition, context(), invoke);
+            const first = await store.get('gen:ProductController.find');
 
             await processor.evict(ProductController, 'find');
 
             await expect(processor.process(definition, context(), invoke)).resolves.toBe('second');
             await expect(processor.process(definition, context(), invoke)).resolves.toBe('second');
-            expect(await store.get('gen:ProductController.find')).toBe(1);
+            const second = await store.get('gen:ProductController.find');
             await processor.evict(ProductController, 'find');
-            expect(await store.get('gen:ProductController.find')).toBe(2);
+            const third = await store.get('gen:ProductController.find');
+            expect(new Set([first, second, third]).size).toBe(3);
         });
 
-        it('increments the generation once in a store shared by several transports', async () => {
+        it('replaces the generation once in a store shared by several transports', async () => {
             CacheProcessor.registerCacheStore(ExecutionTransport.WebSocket, store);
             const other = new InMemoryCacheStore();
             CacheProcessor.registerCacheStore(ExecutionTransport.Mcp, other);
+            const set = jest.spyOn(store, 'set');
 
             await processor.evict(ProductController, 'find');
 
-            expect(await store.get('gen:ProductController.find')).toBe(1);
-            expect(await other.get('gen:ProductController.find')).toBe(1);
+            expect(set).toHaveBeenCalledTimes(1);
+            expect(await store.get('gen:ProductController.find')).toEqual(expect.any(String));
+            expect(await other.get('gen:ProductController.find')).toEqual(expect.any(String));
         });
 
         it('does not evict the entries of other handlers', async () => {
@@ -230,6 +236,27 @@ describe('CacheProcessor', () => {
             await processor.process(new CacheDefinition(1_000), context(ExecutionTransport.Http, OrderController), invoke);
 
             expect(invoke).toHaveBeenCalledTimes(1);
+        });
+
+        it('never returns an evicted entry when the store removes the generation to free space', async () => {
+            CacheProcessor.setGenerationTtl(0);
+            const small = new InMemoryCacheStore({ maxEntries: 3 });
+            CacheProcessor.registerCacheStore(ExecutionTransport.Http, small);
+            const definition = new CacheDefinition(60_000);
+            const invoke = jest.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(2);
+            const set = jest.spyOn(small, 'set');
+            await processor.process(definition, context(), invoke);
+            const entryKey = set.mock.calls[1][0];
+
+            await processor.evict(ProductController, 'find');
+            for (const key of ['a', 'b', 'c']) {
+                await small.get(entryKey);
+                await small.set(key, key);
+            }
+
+            expect(await small.get('gen:ProductController.find')).toBeUndefined();
+            expect(await small.get(entryKey)).toEqual({ value: 1 });
+            await expect(processor.process(definition, context(), invoke)).resolves.toBe(2);
         });
 
         it('evicts one entry of the current generation in every transport', async () => {
@@ -243,9 +270,10 @@ describe('CacheProcessor', () => {
 
             await processor.evict(ProductController, 'find', 'GET /products/1');
 
-            expect(await store.get('http:ProductController.find:1:GET /products/1')).toBeUndefined();
-            expect(await store.get('http:ProductController.find:1:GET /products/2')).toEqual({ value: 'two' });
-            expect(webSocketStore.delete).toHaveBeenCalledWith('websocket:ProductController.find:0:GET /products/1');
+            const generation = await store.get('gen:ProductController.find');
+            expect(await store.get(`http:ProductController.find:${generation}:GET /products/1`)).toBeUndefined();
+            expect(await store.get(`http:ProductController.find:${generation}:GET /products/2`)).toEqual({ value: 'two' });
+            expect(webSocketStore.delete).toHaveBeenCalledWith(expect.stringMatching(/^websocket:ProductController\.find:[^:]+:GET \/products\/1$/));
         });
     });
     describe('single-flight', () => {
