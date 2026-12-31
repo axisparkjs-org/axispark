@@ -1,41 +1,39 @@
 import { HttpSession } from '@axisparkjs/http';
 import { Session, SessionData } from 'express-session';
 
+/** The data of the sessions without values. It is frozen because every session shares it. */
+const EMPTY_DATA = Object.freeze({});
+
 export class ExpressHttpSession<T extends object = Record<string, unknown>> implements HttpSession<T> {
-    constructor(private readonly session: Session & Partial<SessionData>) {
-        if (!(this.session as any).data) {
-            (this.session as any).data = {};
-        }
-    }
+    constructor(private readonly session: Session & Partial<SessionData>) {}
 
     get id() {
         return this.session.id;
     }
 
+    /** The data of the session. It is empty until the first `set()`, so the requests that only read the session do not modify it. */
     get data(): Readonly<T> {
-        return (this.session as any)['data'] as unknown as T;
+        return (this.session as any).data ?? EMPTY_DATA;
     }
 
     get<K extends keyof T>(key: K): T[K] | undefined {
-        return (this.session as any)['data'][key];
+        return this.data[key];
     }
 
     set<K extends keyof T>(key: K, value: T[K]): void {
-        (this.session as any)['data'][key] = value;
+        ((this.session as any).data ??= {})[key] = value;
     }
 
     has<K extends keyof T>(key: K): boolean {
-        return key in (this.session as any)['data'];
+        return key in this.data;
     }
 
     delete<K extends keyof T>(key: K): boolean {
-        return delete (this.session as any)['data'][key];
+        return delete (this.data as any)[key];
     }
 
     clear(): void {
-        for (const key of Object.keys((this.session as any)['data'])) {
-            delete (this.session as any)['data'][key];
-        }
+        for (const key of Object.keys(this.data)) delete (this.data as any)[key];
     }
 
     save(): Promise<void> {

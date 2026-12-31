@@ -167,7 +167,7 @@ describe('ExpressHttpSession', () => {
     });
 
     describe('constructor', () => {
-        it('should initialize data when it does not exist', () => {
+        it('should not modify a session without data until a value is set', () => {
             const sessionWithoutData = {
                 id: 'session-id',
                 cookie: {},
@@ -181,6 +181,15 @@ describe('ExpressHttpSession', () => {
             const wrapper = new ExpressHttpSession<TestSession>(sessionWithoutData);
 
             expect(wrapper.data).toEqual({});
+            expect(wrapper.get('userId')).toBeUndefined();
+            expect(wrapper.has('userId')).toBe(false);
+            expect(wrapper.delete('userId')).toBe(true);
+            wrapper.clear();
+            expect(sessionWithoutData).not.toHaveProperty('data');
+
+            wrapper.set('userId', '1');
+            expect((sessionWithoutData as any).data).toEqual({ userId: '1' });
+            expect(wrapper.get('userId')).toBe('1');
         });
 
         it('should preserve existing data', () => {
