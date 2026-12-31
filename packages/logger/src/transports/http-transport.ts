@@ -1,8 +1,7 @@
 import { LogEntry } from '../log-entry';
 import { LogSerializer } from '../log-serializer';
 import { LogTransport, LogTransportOptions } from '../log-transport';
-
-const DEFAULT_TIMEOUT = 5000;
+import { LogSender } from './log-sender';
 
 /**
  * Options for configuring an HTTP log transport.
@@ -44,23 +43,19 @@ function serializeError(error: Error, depth = 0): SerializedError {
 /**
  * A log transport that outputs log entries via HTTP POST requests.
  * The entry is sent as JSON, and its error is sent with its `name`, `message`, `stack` and `cause`.
+ * A response without a 2xx status is a failure of the transport.
  */
 export class HttpTransport extends LogTransport {
+    private readonly sender: LogSender;
+
     constructor(private readonly options: HttpTransportOptions) {
         super(options);
+        this.sender = new LogSender(options);
     }
 
     async write(entry: LogEntry): Promise<void> {
         if (entry.level < this.options.minLevel) return;
 
-        await fetch(this.options.url, {
-            method: 'POST',
-            signal: AbortSignal.timeout(this.options.timeout ?? DEFAULT_TIMEOUT),
-            headers: {
-                'Content-Type': 'application/json',
-                ...this.options.headers
-            },
-            body: LogSerializer.serialize(entry.error ? { ...entry, error: serializeError(entry.error) } : entry)
-        });
+        await this.sender.send(LogSerializer.serialize(entry.error ? { ...entry, error: serializeError(entry.error) } : entry));
     }
 }

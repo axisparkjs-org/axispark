@@ -2,6 +2,7 @@ export * from './console-transport';
 export * from './daily-file-transport';
 export * from './file-transport';
 export * from './http-transport';
+export * from './log-response-error';
 export * from './memory-transport';
 export * from './null-transport';
 export * from './rotating-file-transport';

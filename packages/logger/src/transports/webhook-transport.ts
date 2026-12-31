@@ -1,7 +1,6 @@
 import { LogEntry } from '../log-entry';
 import { LogTransport, LogTransportOptions } from '../log-transport';
-
-const DEFAULT_TIMEOUT = 5000;
+import { LogSender } from './log-sender';
 
 /**
  * Options for configuring a webhook log transport.
@@ -13,23 +12,21 @@ export interface WebhookTransportOptions extends LogTransportOptions {
     timeout?: number;
 }
 
+/**
+ * A log transport that sends the formatted entries to a webhook. A response without a 2xx status is a failure of the transport.
+ */
 export class WebhookTransport extends LogTransport {
+    private readonly sender: LogSender;
+
     constructor(private readonly options: WebhookTransportOptions) {
         super(options);
+        // Only these options: a webhook does not send custom headers.
+        this.sender = new LogSender({ url: options.url, timeout: options.timeout });
     }
 
     async write(entry: LogEntry): Promise<void> {
         if (entry.level < this.options.minLevel) return;
 
-        await fetch(this.options.url, {
-            method: 'POST',
-            signal: AbortSignal.timeout(this.options.timeout ?? DEFAULT_TIMEOUT),
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                content: this.options.formatter.format(entry)
-            })
-        });
+        await this.sender.send(JSON.stringify({ content: this.options.formatter.format(entry) }));
     }
 }

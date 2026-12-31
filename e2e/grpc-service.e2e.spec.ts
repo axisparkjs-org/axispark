@@ -49,6 +49,19 @@ describe('gRPC Service App', () => {
         await expect(unary(users, 'GetUser', { id: '1' }, metadata)).resolves.toEqual({ id: '1', name: 'Ada Lovelace', tenant: 'acme' });
     });
 
+    it('should not return the cached response of a user to another one', async () => {
+        const ask = async (user?: string) => {
+            const metadata = new Metadata();
+            if (user) metadata.set('authorization', user);
+            return (await unary(users, 'CurrentUser', {}, metadata)).name;
+        };
+
+        expect(await ask()).toBe('user anonymous');
+        expect(await ask('Ada')).toBe('user Ada');
+        expect(await ask('Grace')).toBe('user Grace');
+        expect(await ask()).toBe('user anonymous');
+    });
+
     it('should answer NOT_FOUND with a GrpcNotFoundError', async () => {
         await expect(unary(users, 'GetUser', { id: '9' })).rejects.toMatchObject({ code: status.NOT_FOUND, details: "User '9' not found" });
     });

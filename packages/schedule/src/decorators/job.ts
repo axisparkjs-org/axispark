@@ -9,17 +9,15 @@ import { JobType } from '../jobs';
  */
 function Job(data: Partial<Exclude<JobMetadata, 'type'>> & Pick<JobMetadata, 'type' | 'value'>): MethodDecorator {
     return (target, propertyKey) => {
-        const jobs = Metadata.get<JobMetadata[]>(MetadataKeys.JOB, target) ?? [];
-
-        jobs.push({
+        const metadata = {
             target: Metadata.normalizeTarget(target),
             propertyKey,
             name: data.name ?? `${target.constructor.name.toLocaleLowerCase()}.${propertyKey.toString().toLocaleLowerCase()}`,
             disabled: data.disabled ?? false,
             ...data
-        });
+        } as JobMetadata;
 
-        Metadata.define(MetadataKeys.JOB, jobs, target);
+        Metadata.append(MetadataKeys.JOB, metadata, target, undefined, (inherited) => inherited.propertyKey === propertyKey);
     };
 }
 

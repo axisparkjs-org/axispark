@@ -35,13 +35,13 @@ export class McpDefinitionGenerator implements Generator<McpDefinitions> {
             const serverMetadata = Metadata.get<McpServerMetadata>(MetadataKeys.MCP_SERVER, server) as McpServerMetadata;
 
             for (const metadata of Metadata.get<McpToolMetadata[]>(MetadataKeys.MCP_TOOL, server) ?? []) {
-                definitions.tools.push(this.generateTool(serverMetadata, metadata));
+                definitions.tools.push(this.generateTool(serverMetadata, { ...metadata, target: server }));
             }
             for (const metadata of Metadata.get<McpResourceMetadata[]>(MetadataKeys.MCP_RESOURCE, server) ?? []) {
-                definitions.resources.push(this.generateResource(serverMetadata, metadata));
+                definitions.resources.push(this.generateResource(serverMetadata, { ...metadata, target: server }));
             }
             for (const metadata of Metadata.get<McpPromptMetadata[]>(MetadataKeys.MCP_PROMPT, server) ?? []) {
-                definitions.prompts.push(this.generatePrompt(serverMetadata, metadata));
+                definitions.prompts.push(this.generatePrompt(serverMetadata, { ...metadata, target: server }));
             }
         }
 

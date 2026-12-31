@@ -2,6 +2,7 @@ import { Metadata, MetadataKeys, Generator } from '@axisparkjs/common';
 import { ExecutionContext, ExecutionTransport } from '../execution';
 import { TimeoutMetadata } from '../metadata';
 import { TimeoutDefinition } from './timeout-definition';
+import { TimeoutValidator } from './timeout-validator';
 import { Injectable } from '@axisparkjs/di';
 
 /**
@@ -14,8 +15,15 @@ export class TimeoutGenerator implements Generator<TimeoutDefinition | undefined
     private static readonly defaultTimeout = 10000;
     private static readonly timeouts = new Map<ExecutionTransport, number>();
 
-    public static registerTimeout(transport: ExecutionTransport, time?: number): void {
-        this.timeouts.set(transport, time ?? this.defaultTimeout);
+    /**
+     * Sets the default timeout of a transport, for its handlers without `@Timeout()` or `@NoTimeout()`.
+     * @param transport The transport.
+     * @param time The time in milliseconds, 10000 by default.
+     * @throws {InvalidTimeoutError} When the time is not a number greater than 0, or is longer than the timers of Node.js accept.
+     */
+    public static registerTimeout(transport: ExecutionTransport, time: number = this.defaultTimeout): void {
+        TimeoutValidator.validate(time, `the default timeout of the ${transport} transport`, 'To disable it, do not set a default timeout.');
+        this.timeouts.set(transport, time);
     }
 
     /**

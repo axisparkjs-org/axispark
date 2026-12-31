@@ -79,7 +79,8 @@ export abstract class Plugin {
      */
     onStart?(): Promise<void> | void;
     /**
-     * Lifecycle method called when the plugin is stopped.
+     * Lifecycle method called when the plugin is stopped. It is also called when `onRegister` or `onStart` failed, to release the resources
+     * opened before the error, so it must not expect that every property is assigned.
      */
     onStop?(): Promise<void> | void;
 }

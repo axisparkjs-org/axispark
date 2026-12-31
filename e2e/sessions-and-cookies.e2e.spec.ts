@@ -123,6 +123,40 @@ describe.each([
         expect(sessionData.length).toBe(0);
     });
 
+    describe('regenerate and reload', () => {
+        const cookieOf = (response: Response) => (response.headers.get('set-cookie') ?? '').split(';')[0];
+        const call = (path: string, method: string, cookie = '', body?: unknown) =>
+            fetch(`${E2eTestFactory.url}/sessions/${path}`, {
+                method,
+                headers: { Cookie: cookie, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+                body: body ? JSON.stringify(body) : undefined
+            });
+
+        it('should keep the data written after regenerate() in the new session', async () => {
+            const visit = await call('data', 'POST', '', { data: 'before the login' });
+            const oldCookie = cookieOf(visit);
+            const { id: oldId } = (await (await call('me', 'GET', oldCookie)).json()) as { id: string };
+
+            const login = await call('login', 'POST', oldCookie, { user: 'pablo' });
+            const { id } = (await login.json()) as { id: string };
+            const cookie = cookieOf(login);
+
+            expect(id).not.toBe(oldId);
+            expect(cookie).not.toBe(oldCookie);
+            expect(await (await call('me', 'GET', cookie)).json()).toEqual({ id, user: 'pablo' });
+            expect(await (await call('me', 'GET', oldCookie)).json()).toEqual({ id: expect.not.stringMatching(oldId), user: null });
+        });
+
+        it('should read the session again from the store with reload(), with the same id and data', async () => {
+            const login = await call('login', 'POST', '', { user: 'pablo' });
+            const { id } = (await login.json()) as { id: string };
+            const cookie = cookieOf(login);
+
+            expect(await (await call('reload', 'POST', cookie)).json()).toEqual({ id, user: 'pablo' });
+            expect(await (await call('me', 'GET', cookie)).json()).toEqual({ id, user: 'pablo' });
+        });
+    });
+
     it('should handle GET requests to /cookies and return cookies', async () => {
         const response = await fetch(`${E2eTestFactory.url}/cookies`, {
             method: 'GET'

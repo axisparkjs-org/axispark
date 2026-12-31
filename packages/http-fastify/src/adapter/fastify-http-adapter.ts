@@ -106,7 +106,7 @@ export class FastifyHttpAdapter implements HttpAdapter {
             get session(): FastifyHttpSession | undefined {
                 if (!sessionCreated) {
                     sessionCreated = true;
-                    session = request.session ? new FastifyHttpSession(request.session) : undefined;
+                    session = request.session ? new FastifyHttpSession(request) : undefined;
                 }
                 return session;
             }

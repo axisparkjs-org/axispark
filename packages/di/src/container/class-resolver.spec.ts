@@ -125,7 +125,7 @@ describe('Resolver', () => {
             }
 
             if (key === MetadataKeys.INJECT) {
-                return { params: new Map([[0, token]]) };
+                return { target: ClassWithTokenDependency, params: new Map([[0, token]]) };
             }
 
             return undefined;
@@ -167,6 +167,7 @@ describe('Resolver', () => {
 
             if (key === MetadataKeys.INJECT) {
                 return {
+                    target: ClassWithTokenDependencies,
                     params: new Map([
                         [0, token],
                         [1, token2]

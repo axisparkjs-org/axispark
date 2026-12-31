@@ -11,3 +11,16 @@ export class ExecutionTimeoutError extends Error {
         this.name = this.constructor.name;
     }
 }
+
+/**
+ * An error thrown when the time of a `@Timeout()`, or the default timeout of a transport, is not valid.
+ */
+export class InvalidTimeoutError extends Error {
+    public constructor(
+        public readonly time: number,
+        reason: string
+    ) {
+        super(`Invalid timeout '${time}': ${reason}`);
+        this.name = this.constructor.name;
+    }
+}

@@ -40,6 +40,8 @@ export class PluginRegistry implements Lifecycle {
     private readonly levels: RegisteredPlugin[][] = [];
     private readonly instances = new Map<PluginType, Plugin>();
     private readonly requiredDependencies = new Map<PluginType, PluginType[]>();
+    /* The plugins whose `onRegister` was called, so they may have resources to release even when they failed. */
+    private readonly unreleased = new Set<PluginType>();
 
     /**
      * Creates a new plugin registry.
@@ -150,7 +152,8 @@ export class PluginRegistry implements Lifecycle {
     }
 
     /**
-     * Destroys the registered plugins by executing their `onStop` lifecycle method one by one, in the reverse of the dependency order.
+     * Destroys the registered plugins by executing their `onStop` lifecycle method one by one, in the reverse of the dependency order. The
+     * plugins that failed also run it, once, to release the resources that they opened before the error, and they stay in the `Error` state.
      * @param context The AxiSparkContext to be passed to the plugins during destruction.
      */
     async destroy(context: AxiSparkContext): Promise<void> {
@@ -181,7 +184,8 @@ export class PluginRegistry implements Lifecycle {
     }
 
     /*
-     * Runs one lifecycle method of one plugin. A plugin in the Error state is skipped, and so is a plugin whose required dependency is in the
+     * Runs one lifecycle method of one plugin. A plugin in the Error state only runs onStop, to release its resources. It skips the
+     * other methods, and so does a plugin whose required dependency is in the
      * Error state (the dependencies are in previous levels, so their state is final). An error never stops the other plugins.
      */
     private async executePlugin(
@@ -198,15 +202,34 @@ export class PluginRegistry implements Lifecycle {
             instance = this.instances.get(type) as Plugin;
         }
 
-        if (instance.getState() === PluginLifecycle.Error) return;
+        if (instance.getState() === PluginLifecycle.Error) {
+            if (methodName === 'onStop') await this.releaseFailedPlugin(context, type, instance);
+            return;
+        }
         if (methodName !== 'onStop' && this.skipIfDependencyFailed(context, type, instance)) return;
 
+        if (methodName === 'onRegister') this.unreleased.add(type);
+        if (methodName === 'onStop') this.unreleased.delete(type);
         try {
             await instance[methodName]?.(context, options);
             instance.setState(lifecycleState);
         } catch (error) {
             instance.setStateError(error as Error);
             context.logger.fatal(`Error executing ${methodName} for plugin ${type.name}: ${error}`, error as Error);
+        }
+    }
+
+    /*
+     * Gives a failed plugin the chance to release what it opened before the error. The plugin keeps its state and its original error, and an
+     * error of the cleanup is only logged. A plugin that never ran onRegister has nothing to release.
+     */
+    private async releaseFailedPlugin(context: AxiSparkContext, type: PluginType, instance: Plugin): Promise<void> {
+        if (!this.unreleased.delete(type)) return;
+
+        try {
+            await instance.onStop?.();
+        } catch (error) {
+            context.logger.error(`Error releasing the resources of the failed plugin ${type.name}: ${error}`, error as Error);
         }
     }
 

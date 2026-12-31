@@ -1,6 +1,6 @@
-import { HeaderVersionResolver, MediaTypeVersionResolver, UriVersionResolver } from './version-resolvers';
+import { CustomVersionResolver, HeaderVersionResolver, MediaTypeVersionResolver, UriVersionResolver } from './version-resolvers';
 import { HttpRequest } from '../../types';
-import { HeaderVersionOptions, MediaTypeVersionOptions, UriVersionOptions } from '../../plugin/http-plugin-options';
+import { CustomVersionOptions, HeaderVersionOptions, MediaTypeVersionOptions, UriVersionOptions } from '../../plugin/http-plugin-options';
 
 describe('HeaderVersionResolver', () => {
     let resolver: HeaderVersionResolver;
@@ -170,5 +170,15 @@ describe('UriVersionResolver', () => {
         const options = {} as UriVersionOptions;
 
         expect(resolver.resolve(request, options)).toBeUndefined();
+    });
+});
+
+describe('CustomVersionResolver', () => {
+    it('should return the version of the function of the options, called with the request', () => {
+        const request = { headers: { v: '2' } } as unknown as HttpRequest;
+        const options = { resolver: jest.fn((req: HttpRequest) => req.headers['v']) } as unknown as CustomVersionOptions;
+
+        expect(new CustomVersionResolver().resolve(request, options)).toBe('2');
+        expect(options.resolver).toHaveBeenCalledWith(request);
     });
 });

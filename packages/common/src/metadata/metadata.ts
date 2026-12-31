@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { MetadataKey } from './metadata-key';
+import { MetadataFromClass } from './metadata-from-class';
 import { ClassType } from '../types';
 
 /**
@@ -54,6 +55,38 @@ export class MetadataStatic {
     has(key: MetadataKey, target: object, propertyKey?: string | symbol, normalizeTarget = true): boolean {
         if (propertyKey) return Reflect.hasMetadata(key.value, normalizeTarget ? this.normalizeTarget(target) : target, propertyKey);
         return Reflect.hasMetadata(key.value, normalizeTarget ? this.normalizeTarget(target) : target);
+    }
+    /**
+     * Checks if metadata is defined on a class (or on one of its members) itself, without looking at its parent classes.
+     * @param key - The metadata key used to identify the metadata.
+     * @param target - The class, or its prototype.
+     * @param propertyKey - An optional property key, to check the metadata of a property or method.
+     * @returns A boolean indicating whether the class itself has the metadata.
+     */
+    hasOwn(key: MetadataKey, target: object, propertyKey?: string | symbol): boolean {
+        if (propertyKey) return Reflect.hasOwnMetadata(key.value, this.normalizeTarget(target), propertyKey);
+        return Reflect.hasOwnMetadata(key.value, this.normalizeTarget(target));
+    }
+    /**
+     * Adds an item to the metadata list of a class, or of one of its members. The items of the parent class are inherited, but they are copied
+     * to a new list, so decorating a subclass never changes the metadata of its parent or of its siblings.
+     * @param key - The metadata key of the list.
+     * @param item - The item to add. Its `target` is the class that declares it.
+     * @param target - The class, or its prototype.
+     * @param propertyKey - An optional property key, when the list belongs to a property or method.
+     * @param replaces - Tells which inherited items are replaced by the new one, for example the ones of a method that the subclass overrides. None by default. The items declared by the class itself are always kept.
+     */
+    append<T extends MetadataFromClass>(
+        key: MetadataKey,
+        item: T,
+        target: object,
+        propertyKey?: string | symbol,
+        replaces: (inherited: T) => boolean = () => false
+    ): void {
+        const classType = this.normalizeTarget(target);
+        const member: [(string | symbol)?] = propertyKey === undefined ? [] : [propertyKey];
+        const items = (this.get<T[]>(key, target, ...member) ?? []).filter((current) => current.target === classType || !replaces(current));
+        this.define(key, [...items, item], target, ...member);
     }
     /**
      * Normalizes the target to its constructor.

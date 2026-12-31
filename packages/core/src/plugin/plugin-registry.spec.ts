@@ -168,6 +168,35 @@ class DependentOnFailingStartPlugin extends Plugin {
     }
 }
 
+@Injectable()
+class PartialRegisterPlugin extends Plugin {
+    async onRegister() {
+        throw new Error('connection 2 failed');
+    }
+    async onStop() {
+        lifecycleCalls.push('partial-register:onStop');
+    }
+}
+
+@Injectable()
+class PartialStartPlugin extends Plugin {
+    async onStart() {
+        throw new Error('port in use');
+    }
+    async onStop() {
+        lifecycleCalls.push('partial-start:onStop');
+    }
+}
+
+@Injectable()
+class DependentOnPartialStartPlugin extends Plugin {
+    static override dependencies = [PartialStartPlugin];
+
+    async onStop() {
+        lifecycleCalls.push('dependent-partial:onStop');
+    }
+}
+
 const timeline: string[] = [];
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -217,7 +246,8 @@ describe('PluginRegistry', () => {
         context = {
             logger: {
                 info: jest.fn().mockResolvedValue(undefined),
-                fatal: jest.fn().mockResolvedValue(undefined)
+                fatal: jest.fn().mockResolvedValue(undefined),
+                error: jest.fn().mockResolvedValue(undefined)
             },
             plugins: {
                 init: jest.fn(),
@@ -330,7 +360,12 @@ describe('PluginRegistry', () => {
 
             await expect(registry.destroy(context)).resolves.not.toThrow();
             expect(context.logger.fatal).not.toHaveBeenCalled();
+            expect(context.logger.error).toHaveBeenCalledWith(
+                'Error releasing the resources of the failed plugin ErrorPlugin: Error: Error in onStop',
+                expect.any(Error)
+            );
             expect(errorPluginInstance.getState()).toBe(PluginLifecycle.Error);
+            expect(errorPluginInstance.getStateError()?.message).toBe('Error in onRegister');
         });
 
         describe('plugins in the Error state', () => {
@@ -379,6 +414,42 @@ describe('PluginRegistry', () => {
                     expect.any(PluginDependencyFailedError)
                 );
                 expect(registry.getAll()[2].instance?.getState()).toBe(PluginLifecycle.Stopped);
+            });
+
+            it('should call onStop once in the plugins that failed, without stopping the others', async () => {
+                registry.register(IndependentPlugin);
+                registry.register(PartialRegisterPlugin);
+                registry.register(PartialStartPlugin);
+                registry.register(ErrorPlugin);
+
+                await registry.init(context);
+                await registry.run(context);
+                lifecycleCalls.length = 0;
+                await registry.destroy(context);
+
+                expect(lifecycleCalls).toEqual(['partial-start:onStop', 'partial-register:onStop', 'independent:onStop']);
+                const states = registry.getAll().map(({ instance }) => [instance?.getState(), instance?.getStateError()?.message]);
+                expect(states).toEqual([
+                    [PluginLifecycle.Stopped, undefined],
+                    [PluginLifecycle.Error, 'connection 2 failed'],
+                    [PluginLifecycle.Error, 'port in use'],
+                    [PluginLifecycle.Error, 'Error in onRegister']
+                ]);
+
+                lifecycleCalls.length = 0;
+                await registry.destroy(context);
+                expect(lifecycleCalls).toEqual(['independent:onStop']);
+            });
+
+            it('should call onStop in a registered plugin whose dependency failed to start', async () => {
+                registry.register(PartialStartPlugin);
+                registry.register(DependentOnPartialStartPlugin);
+
+                await registry.init(context);
+                await registry.run(context);
+                await registry.destroy(context);
+
+                expect(lifecycleCalls).toEqual(['dependent-partial:onStop', 'partial-start:onStop']);
             });
 
             it('should skip the start of the plugins whose required dependency failed to start', async () => {

@@ -10,11 +10,9 @@ import { GraphQLFieldKind } from '../types';
  */
 export function GraphQLField(kind: GraphQLFieldKind, name?: string): MethodDecorator {
     return (target, propertyKey) => {
-        const fields = Metadata.get<GraphQLFieldMetadata[]>(MetadataKeys.GRAPHQL_FIELD, target) ?? [];
         const metadata: GraphQLFieldMetadata = { target: Metadata.normalizeTarget(target), propertyKey, kind, name: name ?? String(propertyKey) };
-        fields.push(metadata);
 
-        Metadata.define(MetadataKeys.GRAPHQL_FIELD, fields, target);
+        Metadata.append(MetadataKeys.GRAPHQL_FIELD, metadata, target, undefined, (inherited) => inherited.propertyKey === propertyKey);
         Metadata.define(MetadataKeys.GRAPHQL_FIELD, metadata, target, propertyKey);
     };
 }
