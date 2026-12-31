@@ -13,8 +13,8 @@ describe('HttpEngine', () => {
     let hostMatcher: jest.Mocked<HostMatcher>;
     let versionMatcher: jest.Mocked<VersionMatcher>;
     let scopedContainerManager: { create: jest.Mock };
-    let logger: { error: jest.Mock };
-    let options: { logErrors?: boolean };
+    let logger: { error: jest.Mock; info: jest.Mock };
+    let options: { logErrors?: boolean; logHttpResponses?: boolean };
 
     class UsersController {}
     class AdminController {}
@@ -38,7 +38,7 @@ describe('HttpEngine', () => {
         versionMatcher = { match: jest.fn() } as unknown as jest.Mocked<VersionMatcher>;
         scopedContainerManager = { create: jest.fn().mockReturnValue({ scoped: true }) };
 
-        logger = { error: jest.fn().mockResolvedValue(undefined) };
+        logger = { error: jest.fn().mockResolvedValue(undefined), info: jest.fn().mockResolvedValue(undefined) };
         response = { isCommitted: jest.fn().mockReturnValue(true), status: jest.fn(), json: jest.fn() };
         options = { logErrors: true };
 
@@ -92,6 +92,37 @@ describe('HttpEngine', () => {
             await expect(httpEngine.execute(createContext(), [])).resolves.toBeUndefined();
 
             expect(logger.error).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('log of the responses', () => {
+        const execute = async (statusCode: number) => {
+            const route = createRoute(UsersController, 'create');
+            hostMatcher.match.mockReturnValue([route]);
+            versionMatcher.match.mockReturnValue(route);
+            const context = { ...createContext(), request: { path: '/users' } as any };
+            // The status code is set while the result is processed.
+            executionEngine.execute.mockImplementation(async () => {
+                Object.assign(response, { statusCode });
+                return undefined as any;
+            });
+            await httpEngine.execute(context, []);
+        };
+
+        it('should log the final status code and the path of the response', async () => {
+            options.logHttpResponses = true;
+            await execute(201);
+
+            expect(logger.info).toHaveBeenCalledWith('HTTP Response: 201 /users');
+        });
+
+        it('should not log a response that was not sent, or without the option', async () => {
+            await execute(201);
+            options.logHttpResponses = true;
+            response.isCommitted.mockReturnValue(false);
+            await execute(201);
+
+            expect(logger.info).not.toHaveBeenCalled();
         });
     });
 

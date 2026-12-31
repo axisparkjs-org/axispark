@@ -1,4 +1,4 @@
-import { Metadata, MetadataKey } from '@axisparkjs/common';
+import { Metadata, MetadataFromMethod, MetadataKey } from '@axisparkjs/common';
 
 /**
  * Stores the metadata of a capability method in the list of its class and in the method itself.
@@ -7,11 +7,8 @@ import { Metadata, MetadataKey } from '@axisparkjs/common';
  * @param propertyKey The method name.
  * @param metadata The metadata to store.
  */
-export function defineCapability<T>(key: MetadataKey, target: object, propertyKey: string | symbol, metadata: T): void {
-    const capabilities = Metadata.get<T[]>(key, target) ?? [];
-    capabilities.push(metadata);
-
-    Metadata.define(key, capabilities, target);
+export function defineCapability<T extends MetadataFromMethod>(key: MetadataKey, target: object, propertyKey: string | symbol, metadata: T): void {
+    Metadata.append(key, metadata, target, undefined, (inherited) => inherited.propertyKey === propertyKey);
     Metadata.define(key, metadata, target, propertyKey);
 }
 

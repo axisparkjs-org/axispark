@@ -1,3 +1,4 @@
+import { ClassType } from '../types';
 import { Metadata } from './metadata';
 import { MetadataKey } from './metadata-key';
 import { MetadataKeys } from './metadata-keys';
@@ -281,6 +282,52 @@ describe('Metadata', () => {
 
             Metadata.define(key, 1, Versioned);
             expect(Metadata.version).toBe(start + 1);
+        });
+    });
+
+    describe('hasOwn', () => {
+        const key = new MetadataKey('has-own-test');
+
+        it('should ignore the metadata of the parent class', () => {
+            class Base {
+                method(): void {}
+            }
+            class Child extends Base {}
+            Metadata.define(key, 1, Base);
+            Metadata.define(key, 1, Base, 'method');
+
+            expect(Metadata.hasOwn(key, Base)).toBe(true);
+            expect(Metadata.hasOwn(key, Base, 'method')).toBe(true);
+            expect(Metadata.hasOwn(key, Child)).toBe(false);
+            expect(Metadata.hasOwn(key, Child, 'method')).toBe(false);
+        });
+    });
+
+    describe('append', () => {
+        const key = new MetadataKey('append-test');
+        const item = (target: ClassType, name: string) => ({ target, name });
+
+        it('should inherit the items of the parent class without changing them', () => {
+            class Base {}
+            class Child extends Base {}
+            class Sibling extends Base {}
+            Metadata.append(key, item(Base, 'base'), Base);
+            Metadata.append(key, item(Child, 'child'), Child.prototype);
+
+            expect(Metadata.get(key, Base)).toEqual([item(Base, 'base')]);
+            expect(Metadata.get(key, Child)).toEqual([item(Base, 'base'), item(Child, 'child')]);
+            expect(Metadata.get(key, Sibling)).toEqual([item(Base, 'base')]);
+        });
+
+        it('should replace only the inherited items that match', () => {
+            class Base {}
+            class Child extends Base {}
+            Metadata.append(key, item(Base, 'a'), Base, 'method');
+            Metadata.append(key, item(Base, 'b'), Base, 'method');
+            Metadata.append(key, item(Child, 'a'), Child, 'method', (inherited: { target: ClassType; name: string }) => inherited.name === 'a');
+            Metadata.append(key, item(Child, 'a'), Child, 'method', (inherited: { target: ClassType; name: string }) => inherited.name === 'a');
+
+            expect(Metadata.get(key, Child, 'method')).toEqual([item(Base, 'b'), item(Child, 'a'), item(Child, 'a')]);
         });
     });
 });

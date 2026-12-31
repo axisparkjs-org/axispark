@@ -68,10 +68,24 @@ export class ClassResolver<T = unknown> implements Resolver<T> {
         if (!tokens) {
             const paramTypes: Token[] = Metadata.get(MetadataKeys.DESIGN_PARAM_TYPES, classType) ?? [];
             const metadata = Metadata.get<InjectMetadata>(MetadataKeys.INJECT, classType);
-            tokens = paramTypes.map((paramType, index) => metadata?.params.get(index) ?? paramType);
+            // The tokens of a parent class only apply to its own constructor, not to the one that a subclass declares.
+            const params = metadata && this.sharesConstructor(classType, metadata.target) ? metadata.params : undefined;
+            tokens = paramTypes.map((paramType, index) => params?.get(index) ?? paramType);
             this.constructorTokens.set(classType, tokens);
         }
         return tokens;
+    }
+
+    /*
+     * Tells whether a class uses the constructor of the class that declares the tokens: it is the same class, or no class between them has
+     * the parameter types of its own constructor.
+     */
+    private sharesConstructor(classType: ClassType, declaringClass: ClassType): boolean {
+        let current: ClassType | null = classType;
+        while (current && current !== declaringClass && !Metadata.hasOwn(MetadataKeys.DESIGN_PARAM_TYPES, current)) {
+            current = Object.getPrototypeOf(current) as ClassType | null;
+        }
+        return current === declaringClass;
     }
 
     /*

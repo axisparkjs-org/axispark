@@ -8,6 +8,7 @@ interface TestSession {
 
 describe('ExpressHttpSession', () => {
     let session: Session & Partial<SessionData>;
+    let request: { session?: (Session & Partial<SessionData>) | null };
     let httpSession: ExpressHttpSession<TestSession>;
 
     beforeEach(() => {
@@ -25,7 +26,8 @@ describe('ExpressHttpSession', () => {
             touch: jest.fn()
         } as unknown as Session & Partial<SessionData>;
 
-        httpSession = new ExpressHttpSession<TestSession>(session);
+        request = { session };
+        httpSession = new ExpressHttpSession<TestSession>(request);
     });
 
     describe('properties', () => {
@@ -158,6 +160,31 @@ describe('ExpressHttpSession', () => {
         });
     });
 
+    describe('replaced session', () => {
+        it('should read and write the session that replaced the first one', () => {
+            const replaced = { data: { role: 'user' } } as any;
+            request.session = replaced;
+
+            httpSession.set('userId', '3');
+
+            expect(replaced.data).toEqual({ role: 'user', userId: '3' });
+            expect((session as any).data.userId).toBe('1');
+        });
+
+        it('should create the data of a new session', () => {
+            request.session = {} as any;
+
+            expect(httpSession.get('userId')).toBeUndefined();
+        });
+
+        it('should keep the last session when it is destroyed', () => {
+            expect(httpSession.get('userId')).toBe('1');
+            request.session = null;
+
+            expect(httpSession.get('userId')).toBe('1');
+        });
+    });
+
     describe('touch', () => {
         it('should call touch', async () => {
             await httpSession.touch();
@@ -178,7 +205,7 @@ describe('ExpressHttpSession', () => {
                 touch: jest.fn()
             } as unknown as Session & Partial<SessionData>;
 
-            const wrapper = new ExpressHttpSession<TestSession>(sessionWithoutData);
+            const wrapper = new ExpressHttpSession<TestSession>({ session: sessionWithoutData });
 
             expect(wrapper.data).toEqual({});
             expect(wrapper.get('userId')).toBeUndefined();

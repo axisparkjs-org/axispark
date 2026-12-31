@@ -317,6 +317,7 @@ describe('FastifyHttpAdapter', () => {
             const first = context.session;
             expect(first).toBeInstanceOf(FastifyHttpSession);
             expect(context.session).toBe(first);
+            expect(first.data).toEqual({});
             expect(fastifySession.data).toBeUndefined();
         });
 

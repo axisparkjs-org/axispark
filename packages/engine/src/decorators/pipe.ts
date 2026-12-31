@@ -12,48 +12,20 @@ export function Pipe(
     ...steps: (ClassType<PipeStep> | { pipeStep: ClassType<PipeStep>; PipeStepConfig: PipeStepConfig })[]
 ): ClassDecorator & MethodDecorator & ParameterDecorator {
     return (...args: any[]) => {
+        const [target, propertyKey, third] = args;
+
         // Class
         if (args.length === 1) {
-            const [target] = args;
-
-            const pipes = Metadata.get<PipeMetadata[]>(MetadataKeys.PIPE, target) ?? [];
-
-            pipes.push({
-                target: Metadata.normalizeTarget(target),
-                pipeScope: PipeScope.Class,
-                steps
-            });
-
-            Metadata.define(MetadataKeys.PIPE, pipes, target);
+            Metadata.append<PipeMetadata>(MetadataKeys.PIPE, { target: Metadata.normalizeTarget(target), pipeScope: PipeScope.Class, steps }, target);
             return;
         }
 
-        const [target, propertyKey, third] = args;
-        const pipes = Metadata.get<PipeMetadata[]>(MetadataKeys.PIPE, target, propertyKey) ?? [];
+        const metadata: PipeMetadata =
+            typeof third === 'number'
+                ? { target: Metadata.normalizeTarget(target), propertyKey, parameterIndex: third, pipeScope: PipeScope.Parameter, steps }
+                : { target: Metadata.normalizeTarget(target), propertyKey, pipeScope: PipeScope.Method, steps };
 
-        // Parameter
-        if (typeof third === 'number') {
-            pipes.push({
-                target: Metadata.normalizeTarget(target),
-                propertyKey,
-                parameterIndex: third,
-                pipeScope: PipeScope.Parameter,
-                steps
-            });
-
-            Metadata.define(MetadataKeys.PIPE, pipes, target, propertyKey);
-
-            return;
-        }
-
-        // Method
-        pipes.push({
-            target: Metadata.normalizeTarget(target),
-            propertyKey,
-            pipeScope: PipeScope.Method,
-            steps
-        });
-
-        Metadata.define(MetadataKeys.PIPE, pipes, target, propertyKey);
+        // The pipes of a method that overrides another one replace the inherited ones of the same scope.
+        Metadata.append(MetadataKeys.PIPE, metadata, target, propertyKey, (inherited) => inherited.pipeScope === metadata.pipeScope);
     };
 }

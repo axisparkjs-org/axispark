@@ -37,7 +37,7 @@ export class GraphQLDefinitionGenerator {
         for (const target of ClassRegistry.getWithMetadata(MetadataKeys.GRAPHQL_RESOLVER)) {
             const resolver = Metadata.get<GraphQLResolverMetadata>(MetadataKeys.GRAPHQL_RESOLVER, target) as GraphQLResolverMetadata;
             for (const metadata of Metadata.get<GraphQLFieldMetadata[]>(MetadataKeys.GRAPHQL_FIELD, target) ?? []) {
-                const definition = this.generateField(schema, resolver, metadata);
+                const definition = this.generateField(schema, resolver, { ...metadata, target });
                 const key = `${definition.parentType}.${definition.fieldName}`;
                 const previous = byField.get(key);
                 if (previous)

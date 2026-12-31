@@ -114,6 +114,14 @@ describe('ParameterResolvers', () => {
             expect(resolver.resolve(httpContext, { field: 'authorization' } as any)).toBe('Bearer token');
         });
 
+        it.each(['Authorization', 'AUTHORIZATION'])('should ignore the case of the name (%s)', (field) => {
+            expect(new HeaderResolver().resolve(httpContext, { field } as any)).toBe('Bearer token');
+        });
+
+        it('should return undefined when the decorator has no name', () => {
+            expect(new HeaderResolver().resolve(httpContext, {} as any)).toBeUndefined();
+        });
+
         it('should return undefined when header does not exist', () => {
             const resolver = new HeaderResolver();
 

@@ -4,8 +4,31 @@ import { FastifySessionObject } from '@fastify/session';
 /** The data of the sessions without values. It is frozen because every session shares it. */
 const EMPTY_DATA = Object.freeze({});
 
+/**
+ * The session of a Fastify request. The library replaces the session object of the request in `regenerate()` and `reload()`, so the wrapper
+ * always reads the current one.
+ */
 export class FastifyHttpSession<T extends object = Record<string, unknown>> implements HttpSession<T> {
-    constructor(private readonly session: FastifySessionObject) {}
+    private current!: FastifySessionObject;
+
+    /**
+     * Creates the wrapper.
+     * @param request The request that has the session.
+     */
+    constructor(private readonly request: { session?: FastifySessionObject | null }) {}
+
+    /*
+     * `destroy()` removes the session of the request: the last one is used, so the wrapper can still be read. The memory store returns the
+     * stored object, so the data, if any, is copied once: the changes are not in the store until the session is saved, and `reload()` discards them.
+     */
+    private get session(): FastifySessionObject {
+        const session = this.request.session ?? this.current;
+        if (session !== this.current) {
+            if ((session as any).data) (session as any).data = { ...(session as any).data };
+            this.current = session;
+        }
+        return session;
+    }
 
     get id(): string {
         return this.session.sessionId;
@@ -41,7 +64,7 @@ export class FastifyHttpSession<T extends object = Record<string, unknown>> impl
     }
 
     reload(): Promise<void> {
-        return this.session.regenerate().then(() => undefined);
+        return this.session.reload();
     }
 
     regenerate(): Promise<void> {

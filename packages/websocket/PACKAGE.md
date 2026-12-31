@@ -9,6 +9,7 @@ The complete guide is in the [WebSocket Plugin documentation](https://axisparkjs
 - Declares namespaces with `@WebSocket()` and event handlers with `@WebSocketEvent()`, including regular expressions.
 - Resolves handler parameters with `@WsData()`, `@WsMessage()`, `@WsConnection()` and `@WsAck()`.
 - Sends the returned value of a handler back to the client and supports acknowledgments.
+- Hides the message of the unexpected errors from the clients, which receive `Internal server error`, and logs the original error. The errors created on purpose, such as `WebSocketError` and the validation errors, keep their message. Set `maskErrors: false` to send every message.
 - Runs every event through the AxiSpark.js engine pipeline (middlewares, guards, interceptors and filters).
 
 ## Install and register

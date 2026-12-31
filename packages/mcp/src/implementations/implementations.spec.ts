@@ -52,7 +52,9 @@ describe('McpTimeoutResolver', () => {
 });
 
 describe('McpReturnErrorFilter', () => {
-    const filter = new McpReturnErrorFilter();
+    const logger = { error: jest.fn() };
+    const filter = new McpReturnErrorFilter(logger as any, {} as any);
+    beforeEach(() => logger.error.mockClear());
 
     it('should keep McpErrors', async () => {
         const error = new McpError('custom', McpErrorCode.InvalidRequest);
@@ -68,7 +70,30 @@ describe('McpReturnErrorFilter', () => {
         const other = await filter.error(new Error('boom'), context(McpCapability.Prompt));
 
         expect(validation.value).toMatchObject({ code: McpErrorCode.InvalidParams, message: "Validation failed for 'mcp-args': bad" });
-        expect(other.value).toMatchObject({ code: McpErrorCode.InternalError, message: 'boom', options: { data: { capability: 'prompt', name: 'search' } } });
+        expect(other.value).toMatchObject({
+            code: McpErrorCode.InternalError,
+            message: 'Internal server error',
+            options: { data: { capability: 'prompt', name: 'search' } }
+        });
+        expect(logger.error).toHaveBeenCalledTimes(1);
+        expect(logger.error).toHaveBeenCalledWith("Unexpected error handling MCP prompt 'search'", expect.objectContaining({ message: 'boom' }));
+    });
+
+    it('should keep the message of the unexpected errors when they are not masked', async () => {
+        const result = await new McpReturnErrorFilter(logger as any, { maskErrors: false } as any).error(new Error('boom'), context());
+
+        expect(result.value).toMatchObject({ code: McpErrorCode.InternalError, message: 'boom' });
+        expect(logger.error).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['a security error', { name: 'AuthenticationError' }],
+        ['an error with a client status', { status: 404 }]
+    ])('should keep the message of %s', async (_name, values) => {
+        const result = await filter.error(Object.assign(new Error('Not allowed'), values), context());
+
+        expect(result.value).toMatchObject({ code: McpErrorCode.InternalError, message: 'Not allowed' });
+        expect(logger.error).not.toHaveBeenCalled();
     });
 
     it('should create error results from a message', () => {

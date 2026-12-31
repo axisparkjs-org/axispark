@@ -6,3 +6,4 @@ export * from './rate-limit-metadata';
 export * from './pipe-metadata';
 export * from './use-metadata';
 export * from './cache-metadata';
+export * from './nested-schema-metadata';

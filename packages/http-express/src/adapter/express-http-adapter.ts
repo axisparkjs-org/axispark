@@ -71,7 +71,7 @@ export class ExpressHttpAdapter implements HttpAdapter {
             get session(): ExpressHttpSession | undefined {
                 if (!sessionCreated) {
                     sessionCreated = true;
-                    session = request.session ? new ExpressHttpSession(request.session) : undefined;
+                    session = request.session ? new ExpressHttpSession(request) : undefined;
                 }
                 return session;
             }

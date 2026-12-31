@@ -104,6 +104,9 @@ export class WsWebSocketAdapter implements WebSocketAdapter {
      * client does not answer the close are terminated after 5 seconds.
      */
     async stop(): Promise<void> {
+        // The adapter was not initialized, because the plugin failed before.
+        if (!this.webSocketServer) return;
+
         this.heartbeat.stop();
         this.server.off('upgrade', this.onUpgrade);
 

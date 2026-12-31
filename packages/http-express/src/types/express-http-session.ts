@@ -4,8 +4,24 @@ import { Session, SessionData } from 'express-session';
 /** The data of the sessions without values. It is frozen because every session shares it. */
 const EMPTY_DATA = Object.freeze({});
 
+/**
+ * The session of a Express request. The library replaces the session object of the request in `regenerate()` and `reload()`, so the wrapper
+ * always reads the current one.
+ */
 export class ExpressHttpSession<T extends object = Record<string, unknown>> implements HttpSession<T> {
-    constructor(private readonly session: Session & Partial<SessionData>) {}
+    private current!: Session & Partial<SessionData>;
+
+    /**
+     * Creates the wrapper.
+     * @param request The request that has the session.
+     */
+    constructor(private readonly request: { session?: (Session & Partial<SessionData>) | null }) {}
+
+    /* `destroy()` removes the session of the request: the last one is used, so the wrapper can still be read. */
+    private get session(): Session & Partial<SessionData> {
+        this.current = this.request.session ?? this.current;
+        return this.current;
+    }
 
     get id() {
         return this.session.id;
