@@ -45,7 +45,7 @@ export class RouteGenerator implements Generator<RouteDefinition[]> {
 
                 const routePath = this.pathCreator(this.httpPluginOptions.basePath, controllerMetadata.path, routeMetadata.path, versionUriEnabled);
                 const routeDefinition = new RouteDefinition(
-                    routeMetadata.target,
+                    controller,
                     routeMetadata.propertyKey,
                     routeMetadata.method,
                     routePath,

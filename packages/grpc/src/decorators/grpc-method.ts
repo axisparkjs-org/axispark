@@ -9,7 +9,6 @@ import { GrpcMethodMetadata } from '../metadata';
  */
 export function GrpcMethod(name?: string): MethodDecorator {
     return (target, propertyKey) => {
-        const methods = Metadata.get<GrpcMethodMetadata[]>(MetadataKeys.GRPC_METHOD, target) ?? [];
         const property = String(propertyKey);
         const pascalCase = property
             .split(/[_-]/)
@@ -18,9 +17,8 @@ export function GrpcMethod(name?: string): MethodDecorator {
             .join('');
 
         const metadata: GrpcMethodMetadata = { target: Metadata.normalizeTarget(target), propertyKey, name: name ?? pascalCase };
-        methods.push(metadata);
 
-        Metadata.define(MetadataKeys.GRPC_METHOD, methods, target);
+        Metadata.append(MetadataKeys.GRPC_METHOD, metadata, target, undefined, (inherited) => inherited.propertyKey === propertyKey);
         Metadata.define(MetadataKeys.GRPC_METHOD, metadata, target, propertyKey);
     };
 }

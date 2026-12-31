@@ -9,12 +9,12 @@ import { InjectMetadata } from '../metadata';
  */
 export function Inject(token: Token): ParameterDecorator {
     return (target, _propertyKey, parameterIndex) => {
-        const metadata: InjectMetadata = Metadata.get<InjectMetadata>(MetadataKeys.INJECT, target) ?? {
-            target: Metadata.normalizeTarget(target),
-            params: new Map()
-        };
-        metadata.target = Metadata.normalizeTarget(target);
-        metadata.params.set(parameterIndex, token);
+        const classType = Metadata.normalizeTarget(target);
+        const current = Metadata.get<InjectMetadata>(MetadataKeys.INJECT, target);
+        // The tokens of the parent class belong to another constructor, so they are not inherited by a class that declares its own.
+        const params = new Map(current && current.target === classType ? current.params : undefined);
+        params.set(parameterIndex, token);
+        const metadata: InjectMetadata = { target: classType, params };
         Metadata.define(MetadataKeys.INJECT, metadata, target);
     };
 }

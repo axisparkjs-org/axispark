@@ -9,14 +9,8 @@ import { StepType, StepScope } from '../step';
  */
 function StepMethod(metadata: Partial<StepMethodMetadata>): MethodDecorator {
     return (target, propertyKey) => {
-        const stepMethods = Metadata.get<StepMethodMetadata[]>(MetadataKeys.STEP_METHOD, target) ?? [];
-        stepMethods.push({
-            target: Metadata.normalizeTarget(target),
-            propertyKey,
-            ...metadata
-        } as StepMethodMetadata);
-
-        Metadata.define(MetadataKeys.STEP_METHOD, stepMethods, target);
+        const stepMethod = { target: Metadata.normalizeTarget(target), propertyKey, ...metadata } as StepMethodMetadata;
+        Metadata.append(MetadataKeys.STEP_METHOD, stepMethod, target, undefined, (inherited) => inherited.propertyKey === propertyKey);
     };
 }
 

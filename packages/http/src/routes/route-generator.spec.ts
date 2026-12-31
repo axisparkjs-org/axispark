@@ -35,6 +35,17 @@ describe('RouteGenerator', () => {
         jest.restoreAllMocks();
     });
 
+    it('runs the inherited routes on the subclass that is registered as a controller', async () => {
+        class Base {}
+        class Child extends Base {}
+        setupControllers([{ target: Child, metadata: { path: '/child' }, routes: [{ target: Base, propertyKey: 'list', method: 'get', path: '' }] }]);
+
+        const [route] = await createGenerator().generate();
+
+        expect(route.path).toBe('/child');
+        expect(route.target).toBe(Child);
+    });
+
     it('returns no definitions when no controllers are registered', async () => {
         expect(await createGenerator().generate()).toEqual([]);
         expect(jest.spyOn(Metadata, 'get')).not.toHaveBeenCalled();
