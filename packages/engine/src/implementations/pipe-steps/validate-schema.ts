@@ -3,6 +3,7 @@ import { Injectable } from '@axisparkjs/di';
 import { validate, ValidationError } from 'class-validator';
 import { PipeStep, PipeStepConfig, PipeStepError, PipeStepValidationError } from '../../pipe';
 import { ParameterDefinition } from '../../parameter';
+import { SchemaInstantiator } from './schema-instantiator';
 
 /**
  * Options passed through to `class-validator` when validating a parameter.
@@ -25,14 +26,13 @@ export interface ValidateSchemaPipeStepConfig extends PipeStepConfig {
     options?: ValidatorOptions;
 }
 
-const NON_SCHEMA_TYPES = new Set<unknown>([Object, Array, String, Number, Boolean, Symbol, BigInt, Function, Promise, Date]);
-
 /* The schemas resolved from the metadata, by target, property key and parameter index, so each validation does not read the metadata. */
 const schemas = new WeakMap<ClassType, Map<PropertyKey, Map<number, ClassType>>>();
 
 /**
  * A pipe-step that validates a parameter against the class declared as its type, with the `class-validator` decorators of the class. The
- * class is read from the `design:paramtypes` metadata once per handler and parameter, and kept for the next validations.
+ * class is read from the `design:paramtypes` metadata once per handler and parameter, and kept for the next validations. The nested objects
+ * of the properties with `@ValidateNested()` are converted to their class too, at any depth.
  */
 @Injectable()
 export class ValidateSchemaPipeStep implements PipeStep<unknown, object> {
@@ -44,7 +44,7 @@ export class ValidateSchemaPipeStep implements PipeStep<unknown, object> {
             throw new PipeStepValidationError(parameter, `Value must be an object matching '${schema.name}'.`);
         }
 
-        const instance = value instanceof schema ? value : Object.assign(Object.create(schema.prototype), value);
+        const instance = SchemaInstantiator.instantiate(schema, value);
         const errors = await validate(instance, config?.options);
         if (errors.length > 0) {
             throw new PipeStepValidationError(parameter, this.formatErrors(errors).join('; '));
@@ -81,7 +81,7 @@ export class ValidateSchemaPipeStep implements PipeStep<unknown, object> {
             Metadata.get<unknown[]>(MetadataKeys.DESIGN_PARAM_TYPES, target, propertyKey, false);
         const type = types?.[parameterIndex];
 
-        if (typeof type !== 'function' || NON_SCHEMA_TYPES.has(type)) {
+        if (!SchemaInstantiator.isSchema(type)) {
             throw new PipeStepError(
                 parameter,
                 `Schema validation for '${parameter.parameter}' in ${target.name}.${String(propertyKey)} requires a class-typed parameter. ` +
@@ -89,7 +89,7 @@ export class ValidateSchemaPipeStep implements PipeStep<unknown, object> {
             );
         }
 
-        return type as ClassType;
+        return type;
     }
 
     private formatErrors(errors: ValidationError[], parentPath = ''): string[] {
@@ -102,7 +102,7 @@ export class ValidateSchemaPipeStep implements PipeStep<unknown, object> {
 }
 
 /**
- * A decorator for applying the `ValidateSchemaPipeStep` to a method parameter. It uses the `Pipe` decorator to define a pipe step that validates the parameter value against the class declared as the parameter type, using the `class-validator` decorators of that class. The class is inferred from the reflected parameter metadata, so it must be a class (interfaces, generics and union types are not supported). If validation fails, a `PipeStepValidationError` is thrown. On success, an instance of the declared class is passed to the next pipe step.
+ * A decorator for applying the `ValidateSchemaPipeStep` to a method parameter. It uses the `Pipe` decorator to define a pipe step that validates the parameter value against the class declared as the parameter type, using the `class-validator` decorators of that class. The class is inferred from the reflected parameter metadata, so it must be a class (interfaces, generics and union types are not supported). If validation fails, a `PipeStepValidationError` is thrown. The nested objects of the properties decorated with `@ValidateNested()` are converted to their class before the validation: the class is inferred from the type of the property, or declared with `@NestedSchema()` for arrays. On success, an instance of the declared class is passed to the next pipe step.
  * @param options The `class-validator` options to use during validation.
  * @returns A pipe decorator that applies the `ValidateSchemaPipeStep`.
  */

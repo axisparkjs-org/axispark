@@ -50,6 +50,19 @@ describe.each([
         expect(error).toContain('age: age must not be less than 18');
     });
 
+    it('should validate the nested objects and the items of the arrays', async () => {
+        const nested = { ...validUser, address: { city: 'Madrid' }, otherAddresses: [{ city: 'Murcia' }] };
+        const accepted = await post('', nested);
+        const rejected = await post('', { ...validUser, address: { city: 1 }, otherAddresses: [{ city: 'Murcia' }, {}] });
+
+        expect(accepted.status).toBe(201);
+        expect(await accepted.json()).toEqual({ ...nested, isDto: true });
+        expect(rejected.status).toBe(400);
+        const error = await errorOf(rejected);
+        expect(error).toContain('address.city: city must be a string');
+        expect(error).toContain('otherAddresses.1.city: city must be a string');
+    });
+
     it('should reject a body that is not an object', async () => {
         const response = await post('', [validUser]);
 

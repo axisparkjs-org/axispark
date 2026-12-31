@@ -37,6 +37,9 @@ export const MetadataKeys = {
     CACHE_VARY: new MetadataKey('cache-vary'),
     FILE_UPLOAD: new MetadataKey('file-upload'),
 
+    /* Schemas */
+    NESTED_SCHEMA: new MetadataKey('nested-schema'),
+
     /* Schedule */
     SCHEDULER: new MetadataKey('scheduler'),
     JOB: new MetadataKey('job'),
