@@ -79,7 +79,7 @@ export class SchedulerRunner {
     start(job: JobDefinition): void {
         if (this.timers.has(job.name)) return;
         this.enabledJobs.add(job.name);
-        this.schedule(job);
+        this.scheduleOrWarn(job);
     }
 
     /**
@@ -111,11 +111,17 @@ export class SchedulerRunner {
     }
 
     /**
-     * Starts all jobs.
+     * Starts all jobs. A job that cannot be scheduled is logged and does not prevent the others from starting.
      * @param jobs The jobs to start.
      */
     startAll(jobs: JobDefinition[]): void {
-        jobs.forEach((job) => this.start(job));
+        for (const job of jobs) {
+            try {
+                this.start(job);
+            } catch (error) {
+                this.logger.error(`Job ${job.name} could not be started`, error as Error);
+            }
+        }
     }
 
     /**
@@ -185,16 +191,27 @@ export class SchedulerRunner {
         }
     }
 
-    private schedule(job: JobDefinition): void {
+    /** Schedules a job that has to run, and warns when it has no more executions, so it is never discarded silently. */
+    private scheduleOrWarn(job: JobDefinition): void {
+        if (this.schedule(job)) return;
+        this.timers.delete(job.name);
+        this.logger.warn(`Job ${job.name} will not run because it has no more executions, for example because its date is in the past`);
+    }
+
+    /**
+     * Creates the timer of the next execution of a job.
+     * @returns False if the job has no more executions.
+     */
+    private schedule(job: JobDefinition): boolean {
         const nextExecutionTime = this.getNextExecutionTime(job);
-        if (!nextExecutionTime) return;
+        if (!nextExecutionTime) return false;
 
         const delay = nextExecutionTime.getTime() - Date.now();
         if (delay > MAX_TIMER_DELAY) {
             // Wait for the maximum delay and calculate the remaining delay again, without running the job.
-            const timer = setTimeout(() => this.schedule(job), MAX_TIMER_DELAY);
+            const timer = setTimeout(() => this.scheduleOrWarn(job), MAX_TIMER_DELAY);
             this.timers.set(job.name, timer);
-            return;
+            return true;
         }
 
         const timer = setTimeout(() => {
@@ -203,6 +220,7 @@ export class SchedulerRunner {
             execution.promise = this.currentExecution.run(execution, () => this.execute(job, nextExecutionTime, execution, timer));
         }, delay);
         this.timers.set(job.name, timer);
+        return true;
     }
 
     /**
