@@ -59,7 +59,7 @@ export class SchedulePlugin extends Plugin {
     async onStop(): Promise<void> {
         // The plugin waits for the running jobs, so they end, and the locks of the `no-overlap` jobs are released, before the plugins
         // registered before it, such as the plugin of the lock store, are stopped.
-        await this.scheduler.stopAllJobs({ timeout: this.options?.shutdownTimeout ?? DEFAULT_SHUTDOWN_TIMEOUT });
+        await this.scheduler?.stopAllJobs({ timeout: this.options?.shutdownTimeout ?? DEFAULT_SHUTDOWN_TIMEOUT });
         await this.logger.info(`Plugin stopped`);
     }
 }
