@@ -31,14 +31,17 @@ export class HandlerInvoker {
      * Invokes the specified execution handler within the provided execution context. It resolves the parameters of the handler, processes them through pipes, and invokes the handler method with the processed arguments.
      * @param handler The execution handler to be invoked.
      * @param context The execution context in which the handler is invoked.
-     * @returns A promise resolving to the result of the handler invocation.
+     * @param signal A signal that prevents the invocation: the handler is not called when it is aborted, also while its parameters are being processed. Without it, the handler is always called.
+     * @returns A promise resolving to the result of the handler invocation. It rejects with the reason of the signal when it is aborted before the handler is called.
      */
-    public async invoke(handler: ExecutionHandler, context: ExecutionContext): Promise<unknown> {
+    public async invoke(handler: ExecutionHandler, context: ExecutionContext, signal?: AbortSignal): Promise<unknown> {
+        signal?.throwIfAborted();
         const prepared = await this.prepare(handler);
         const pipes = prepared.map((pipe) => new PipeDefinition(this.parameterGenerator.resolve(context, pipe.parameter), pipe.steps));
         const args = await this.pipeProcessor.process(pipes, context);
 
         const instance = this.singletons.get(handler.target) ?? (await this.resolve(handler.target, context));
+        signal?.throwIfAborted();
         return instance[handler.propertyKey](...args);
     }
 
