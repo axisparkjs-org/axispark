@@ -5,6 +5,8 @@ type Query {
     slow: String
     fail: String
     limited: String
+    currentUser: String!
+    lastAccess: String!
     wasCancelled: Boolean!
     batches: Int!
     unauthorized: String
