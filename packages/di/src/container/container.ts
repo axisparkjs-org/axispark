@@ -19,16 +19,20 @@ export class Container implements Initializable {
     private readonly pendingSingletons = new PendingInstances();
 
     /**
-     * Initializes the container by scanning for classes decorated with `@Injectable` and binding them to the container. It retrieves metadata for injectable classes and registers them with their respective tokens and scopes. This method should be called after all providers have been registered to ensure that the container is properly initialized.
+     * Initializes the container by scanning for classes decorated with `@Injectable` and binding them to the container. It retrieves metadata for injectable classes and registers them with their respective tokens and scopes. This method should be called after all providers have been registered to ensure that the container is properly initialized: the tokens and classes that already have a provider keep it.
      */
     init() {
+        // Taken before binding the classes: when several of them share a token, the last one still wins.
+        const bound = new Set(this.providers.keys());
         ClassRegistry.getWithMetadata(MetadataKeys.INJECTABLE).forEach((entry) => {
             const injectableTokenMetadata = Metadata.get<InjectableTokenMetadata>(MetadataKeys.INJECTABLE_TOKEN, entry);
             const injectableScopeMetadata = Metadata.get<InjectableScopeMetadata>(MetadataKeys.INJECTABLE_SCOPE, entry) ?? {
                 target: entry,
                 scope: InjectableScopes.Singleton
             };
-            if (injectableTokenMetadata) this.bind({ token: injectableTokenMetadata.injectionToken, useClass: entry, scope: injectableScopeMetadata.scope });
+            if (injectableTokenMetadata && !bound.has(injectableTokenMetadata.injectionToken)) {
+                this.bind({ token: injectableTokenMetadata.injectionToken, useClass: entry, scope: injectableScopeMetadata.scope });
+            }
 
             if (!this.providers.has(entry)) this.bind({ token: entry, useClass: entry, scope: injectableScopeMetadata.scope });
         });
