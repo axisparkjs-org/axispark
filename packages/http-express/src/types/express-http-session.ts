@@ -1,6 +1,9 @@
 import { HttpSession } from '@axisparkjs/http';
 import { Session, SessionData } from 'express-session';
 
+/** The data of the sessions without values. It is frozen because every session shares it. */
+const EMPTY_DATA = Object.freeze({});
+
 /**
  * The session of a Express request. The library replaces the session object of the request in `regenerate()` and `reload()`, so the wrapper
  * always reads the current one.
@@ -17,7 +20,6 @@ export class ExpressHttpSession<T extends object = Record<string, unknown>> impl
     /* `destroy()` removes the session of the request: the last one is used, so the wrapper can still be read. */
     private get session(): Session & Partial<SessionData> {
         this.current = this.request.session ?? this.current;
-        (this.current as any).data ??= {};
         return this.current;
     }
 
@@ -25,30 +27,29 @@ export class ExpressHttpSession<T extends object = Record<string, unknown>> impl
         return this.session.id;
     }
 
+    /** The data of the session. It is empty until the first `set()`, so the requests that only read the session do not modify it. */
     get data(): Readonly<T> {
-        return (this.session as any)['data'] as unknown as T;
+        return (this.session as any).data ?? EMPTY_DATA;
     }
 
     get<K extends keyof T>(key: K): T[K] | undefined {
-        return (this.session as any)['data'][key];
+        return this.data[key];
     }
 
     set<K extends keyof T>(key: K, value: T[K]): void {
-        (this.session as any)['data'][key] = value;
+        ((this.session as any).data ??= {})[key] = value;
     }
 
     has<K extends keyof T>(key: K): boolean {
-        return key in (this.session as any)['data'];
+        return key in this.data;
     }
 
     delete<K extends keyof T>(key: K): boolean {
-        return delete (this.session as any)['data'][key];
+        return delete (this.data as any)[key];
     }
 
     clear(): void {
-        for (const key of Object.keys((this.session as any)['data'])) {
-            delete (this.session as any)['data'][key];
-        }
+        for (const key of Object.keys(this.data)) delete (this.data as any)[key];
     }
 
     save(): Promise<void> {

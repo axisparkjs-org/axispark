@@ -58,11 +58,24 @@ export class ExpressHttpAdapter implements HttpAdapter {
         return this.httpServer as HttpServer;
     }
 
+    /*
+     * The context of a request. The session wrapper is created the first time the session is read, so the requests that do not use the
+     * session (or the applications without sessions) do not allocate it. The HTTP engine fills this object instead of copying it.
+     */
     private createContext(request: Request, response: Response) {
-        const req = new ExpressHttpRequest(request, response);
-        const res = new ExpressHttpResponse(response);
-        const ses = request.session ? new ExpressHttpSession(request) : undefined;
-        return { request: req, response: res, session: ses };
+        let session: ExpressHttpSession | undefined;
+        let sessionCreated = false;
+        return {
+            request: new ExpressHttpRequest(request, response),
+            response: new ExpressHttpResponse(response),
+            get session(): ExpressHttpSession | undefined {
+                if (!sessionCreated) {
+                    sessionCreated = true;
+                    session = request.session ? new ExpressHttpSession(request) : undefined;
+                }
+                return session;
+            }
+        };
     }
 
     /**
