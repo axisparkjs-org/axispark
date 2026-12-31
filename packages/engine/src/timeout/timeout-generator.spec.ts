@@ -49,6 +49,12 @@ describe('TimeoutGenerator', () => {
         });
     });
 
+    it.each([0, -1, 3e9, Number.POSITIVE_INFINITY])('should reject a default timeout of %p', (time) => {
+        expect(() => TimeoutGenerator.registerTimeout(ExecutionTransport.Http, time)).toThrow(
+            `Invalid timeout '${time}': the default timeout of the http transport must`
+        );
+    });
+
     describe('generate', () => {
         it('should return a Timeout using method metadata', () => {
             const target = class {};
