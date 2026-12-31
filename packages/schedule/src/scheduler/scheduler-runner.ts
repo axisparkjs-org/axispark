@@ -79,6 +79,7 @@ export class SchedulerRunner {
     start(job: JobDefinition): void {
         if (this.timers.has(job.name)) return;
         this.enabledJobs.add(job.name);
+        job.markStarted();
         this.scheduleOrWarn(job);
     }
 

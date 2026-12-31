@@ -197,6 +197,17 @@ describe('TimeoutJobTrigger', () => {
         expect(result).toEqual(new Date(trigger.createdAt.getTime() + 5000));
     });
 
+    it('should count the delay from the start, and have no executions after the first one', () => {
+        const trigger = new TimeoutJobTrigger(5000);
+        const start = Date.now() + 60_000;
+        jest.useFakeTimers({ now: start });
+        trigger.markStarted();
+        jest.useRealTimers();
+
+        expect(trigger.getNextExecutionTime()).toEqual(new Date(start + 5000));
+        expect(trigger.getNextExecutionTime(new Date(start + 5000))).toBeUndefined();
+    });
+
     it('should not calculate an execution after a date', () => {
         const trigger = new TimeoutJobTrigger(5000);
 
