@@ -55,6 +55,13 @@ describe('ValueObject', () => {
         expect(vo1.equals(vo2)).toBe(false);
     });
 
+    it('should return false when the classes are different, although the values are the same', () => {
+        class OtherValueObject extends TestValueObject {}
+
+        expect(new TestValueObject('test').equals(new OtherValueObject('test'))).toBe(false);
+        expect(new OtherValueObject('test').equals(new TestValueObject('test'))).toBe(false);
+    });
+
     it('should compare complex values', () => {
         class ObjectValueObject extends ValueObject<{ id: number; name: string }> {
             protected validate(): void {}
