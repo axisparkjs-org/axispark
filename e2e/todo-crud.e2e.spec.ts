@@ -1,10 +1,10 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { HttpPlugin } from '@axisparkjs/http';
 import { app as appExpress } from '@axisparkjs/samples/todo-crud/src/app-express';
 import { app as appFasitfy } from '@axisparkjs/samples/todo-crud/src/app-fastify';
 import { ExpressHttpAdapter } from '@axisparkjs/http-express';
 import { FastifyHttpAdapter } from '@axisparkjs/http-fastify';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe.each([
     { name: 'Express', app: appExpress },
@@ -13,7 +13,7 @@ describe.each([
     let axiSparkCore: AxiSparkCore;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({
+        axiSparkCore = E2eTestFactory.create({
             app
         });
         await axiSparkCore.init();
@@ -34,14 +34,14 @@ describe.each([
                     basePath: '/api',
                     adapter: name === 'Express' ? ExpressHttpAdapter : FastifyHttpAdapter,
                     plugin: HttpPlugin,
-                    port: 3000
+                    port: E2eTestFactory.port
                 })
             }
         ]);
     });
 
     it('should handle GET requests to /todos', async () => {
-        const response = await fetch('http://localhost:3000/api/todos', {
+        const response = await fetch(`${E2eTestFactory.url}/api/todos`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -49,14 +49,14 @@ describe.each([
     });
 
     it('should handle GET requests to /todos/:index when the index is not found', async () => {
-        const response = await fetch('http://localhost:3000/api/todos/999', {
+        const response = await fetch(`${E2eTestFactory.url}/api/todos/999`, {
             method: 'GET'
         });
         expect(response.status).toBe(404);
     });
 
     it('should return a Bad Request when the index is not a valid integer', async () => {
-        const response = await fetch('http://localhost:3000/api/todos/abc', {
+        const response = await fetch(`${E2eTestFactory.url}/api/todos/abc`, {
             method: 'GET'
         });
         expect(response.status).toBe(400);
@@ -69,7 +69,7 @@ describe.each([
 
     it('should handle POST requests to /todos', async () => {
         const newTodo = { task: 'Test Todo' };
-        const response = await fetch('http://localhost:3000/api/todos', {
+        const response = await fetch(`${E2eTestFactory.url}/api/todos`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -83,7 +83,7 @@ describe.each([
 
     it('should handle PUT requests to /todos/:index', async () => {
         const updatedTodo = { task: 'Updated Test Todo' };
-        const response = await fetch('http://localhost:3000/api/todos/0', {
+        const response = await fetch(`${E2eTestFactory.url}/api/todos/0`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json'
@@ -96,7 +96,7 @@ describe.each([
     });
 
     it('should handle GET requests to /todos/:index when the index is found', async () => {
-        const response = await fetch('http://localhost:3000/api/todos/0', {
+        const response = await fetch(`${E2eTestFactory.url}/api/todos/0`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -105,7 +105,7 @@ describe.each([
     });
 
     it('should handle DELETE requests to /todos/:index', async () => {
-        const response = await fetch('http://localhost:3000/api/todos/0', {
+        const response = await fetch(`${E2eTestFactory.url}/api/todos/0`, {
             method: 'DELETE'
         });
         expect(response.status).toBe(204);

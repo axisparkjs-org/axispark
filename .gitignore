@@ -4,4 +4,9 @@ dist
 lib
 **/*.tsbuildinfo
 .turbo
-.scannerwork.env
+.scannerwork
+.env
+
+# Personal settings of Claude Code
+.claude/settings.local.json
+CLAUDE.local.md

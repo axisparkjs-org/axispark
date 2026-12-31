@@ -1,6 +1,7 @@
 export * from './formatters';
 export * from './transports';
 export * from './log-data';
+export * from './log-enricher';
 export * from './log-entry';
 export * from './log-formatter';
 export * from './log-level';

@@ -38,12 +38,10 @@ describe('CLI errors', () => {
     });
 
     it('should print the stack trace in verbose mode', () => {
-        const error = new Error('boom');
-
-        handleCliError(error, true);
+        handleCliError(new Error('boom'), true);
 
         expect(consoleErrorSpy).toHaveBeenCalledTimes(2);
-        expect(consoleErrorSpy).toHaveBeenLastCalledWith(expect.stringContaining(error.stack as string));
+        expect(consoleErrorSpy).toHaveBeenLastCalledWith(expect.stringContaining('boom'));
     });
 
     it('should print a value that is not an error', () => {

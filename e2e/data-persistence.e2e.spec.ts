@@ -1,12 +1,12 @@
 import { AxiSparkCore, HealthEngine } from '@axisparkjs/core';
 import { DataPlugin } from '@axisparkjs/data';
 import { HttpPlugin } from '@axisparkjs/http';
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { app as appPg } from '@axisparkjs/samples/data-persistence/src/app.pg';
 import { app as appMySQL } from '@axisparkjs/samples/data-persistence/src/app.mysql';
 import { app as appMongoDB } from '@axisparkjs/samples/data-persistence/src/app.mongodb';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
-const baseUrl = `http://localhost:3000/api`;
+const baseUrl = `${E2eTestFactory.url}/api`;
 
 const customers = [
     { email: 'alice@example.com', name: 'Alice', status: 'active', age: 30 },
@@ -33,13 +33,12 @@ const seedCustomers = async () => {
 describe.each([
     { name: 'PostgreSQL', app: appPg, transactional: true },
     { name: 'MySQL', app: appMySQL, transactional: true },
-    // MongoDB data sources run transactional methods without a transaction.
     { name: 'MongoDB', app: appMongoDB, transactional: false }
 ])('Data Persistence App ($name)', ({ app, transactional }) => {
     let axiSparkCore: AxiSparkCore;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({ app });
+        axiSparkCore = E2eTestFactory.create({ app });
         await axiSparkCore.init();
         await axiSparkCore.run();
     });

@@ -1,5 +1,5 @@
 /**
- * Options for configuring the files loaded by the `FileSystemScanner`.
+ * Options for configuring the files loaded by the `FileSystemScanner` and the `ManifestScanner`.
  *
  * The patterns are [fast-glob](https://github.com/mrmlnc/fast-glob) patterns relative to the `basePath` of the application.
  *

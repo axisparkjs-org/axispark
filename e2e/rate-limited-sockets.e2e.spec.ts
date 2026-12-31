@@ -1,8 +1,8 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { app } from '@axisparkjs/samples/rate-limited-sockets/src/app';
 import { createClient, RedisClientType } from 'redis';
 import { io, Socket } from 'socket.io-client';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe('Rate Limited Sockets App', () => {
     let axiSparkCore: AxiSparkCore;
@@ -10,15 +10,15 @@ describe('Rate Limited Sockets App', () => {
     let socket: Socket;
 
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-    const connect = () => io('http://localhost:3000', { path: '/websocket', forceNew: true });
+    const connect = () => io(E2eTestFactory.url, { path: '/websocket', forceNew: true });
     const emit = (event: string, data?: unknown) => new Promise<any>((resolve) => socket.emit(event, data, (response: unknown) => resolve(response)));
 
     beforeAll(async () => {
-        redis = createClient({ url: 'redis://localhost:6379/3' }) as RedisClientType;
+        redis = createClient({ url: 'redis://localhost:6379/4' }) as RedisClientType;
         await redis.connect();
         await redis.flushDb();
 
-        axiSparkCore = AxiSparkTestFactory.create({ app });
+        axiSparkCore = E2eTestFactory.create({ app });
         await axiSparkCore.init();
         await axiSparkCore.run();
         // Wait until the Redis client of the application is connected.
@@ -62,9 +62,9 @@ describe('Rate Limited Sockets App', () => {
     });
 
     it('should keep the HTTP rate limits apart from the WebSocket ones', async () => {
-        for (let i = 0; i < 3; i++) expect((await fetch('http://localhost:3000/api/quotes/random')).status).toBe(200);
+        for (let i = 0; i < 3; i++) expect((await fetch(`${E2eTestFactory.url}/api/quotes/random`)).status).toBe(200);
 
-        expect((await fetch('http://localhost:3000/api/quotes/random')).status).toBe(429);
+        expect((await fetch(`${E2eTestFactory.url}/api/quotes/random`)).status).toBe(429);
     });
 
     it('should count the WebSocket events in Redis and the HTTP requests in the memory of the process', async () => {

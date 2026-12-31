@@ -1,6 +1,5 @@
-import { connectionCloseSignal, WebSocketConnection } from '@axisparkjs/websocket';
+import { connectionCloseSignal, resolveClientAddress, TrustProxyFunction, WebSocketConnection } from '@axisparkjs/websocket';
 import { Socket } from 'socket.io';
-import { resolveClientAddress, TrustProxyFunction } from '../adapter/trust-proxy';
 
 // One signal per socket: a connection object is created for each event, and the listener must be added only once to the socket.
 const signals = new WeakMap<Socket, AbortSignal>();

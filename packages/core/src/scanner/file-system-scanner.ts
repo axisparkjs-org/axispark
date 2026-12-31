@@ -1,25 +1,7 @@
 import { Logger } from '@axisparkjs/logger';
 import { Scanner } from './scanner';
 import { ScannerOptions } from './scanner-options';
-import fg from 'fast-glob';
-
-/**
- * The glob patterns of the files loaded by default by the `FileSystemScanner`.
- */
-export const DEFAULT_SCANNER_INCLUDE: readonly string[] = ['**/*.{js,ts}'];
-
-/**
- * The glob patterns of the files always ignored by the `FileSystemScanner`. The `exclude` option adds patterns to this list.
- */
-export const DEFAULT_SCANNER_EXCLUDE: readonly string[] = [
-    '**/node_modules/**',
-    '**/dist/**',
-    '**/coverage/**',
-    '**/*.d.ts',
-    '**/*.bootstrap.{js,ts}',
-    '**/*.spec.{js,ts}',
-    '**/*.test.{js,ts}'
-];
+import { ScannerPatterns } from './scanner-patterns';
 
 /**
  * A scanner implementation that scans the file system for JavaScript and TypeScript files. The `FileSystemScanner` class implements the `Scanner` interface and provides functionality to scan the file system starting from a specified root directory. It uses the `fast-glob` library to perform file matching based on specified patterns, allowing for efficient scanning of files while ignoring certain directories and file types.
@@ -38,11 +20,10 @@ export class FileSystemScanner implements Scanner {
      * Scans the file system for the files that match the `include` patterns and none of the exclusions, starting from the specified root directory, and imports them.
      */
     public async scan(): Promise<void> {
-        const files = await fg([...(this.options.include ?? DEFAULT_SCANNER_INCLUDE)], {
-            cwd: this.root,
-            absolute: true,
-            ignore: [...DEFAULT_SCANNER_EXCLUDE, ...(this.options.exclude ?? [])]
-        });
+        // Loaded on demand, so the applications that start from a manifest do not pay for it.
+        const { default: fg } = await import('fast-glob');
+        const { include, exclude } = new ScannerPatterns(this.options);
+        const files = await fg(include, { cwd: this.root, absolute: true, ignore: exclude });
 
         const logger = this.logger?.child('Scanner');
         await logger?.debug(`Loading ${files.length} files from ${this.root}`, { root: this.root, files: files.length });

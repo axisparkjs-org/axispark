@@ -15,7 +15,8 @@ jest.mock('@axisparkjs/common', () => ({
 
 jest.mock('../document', () => ({
     OpenApiDocumentGenerator: {
-        extractTypeFromMetadata: jest.fn()
+        extractTypeFromMetadata: jest.fn(),
+        extractFormatFromMetadata: jest.fn()
     }
 }));
 

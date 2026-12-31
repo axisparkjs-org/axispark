@@ -180,6 +180,14 @@ describe('FastifyHttpResponse', () => {
         });
     });
 
+    describe('statusCode', () => {
+        it('should return the status code of the response', () => {
+            (response as any).statusCode = 404;
+
+            expect(httpResponse.statusCode).toBe(404);
+        });
+    });
+
     describe('isCommitted', () => {
         it('should return true when the response has been sent', () => {
             response.sent = true;

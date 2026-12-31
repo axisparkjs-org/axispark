@@ -4,6 +4,7 @@ import { ClassIdentifier, ExecutionContext, ExecutionTransport } from '../execut
 import { RateLimitDecision, RateLimitStore } from '@axisparkjs/store';
 import { RateLimitDefinition } from './rate-limit-definition';
 import { RateLimitResolver } from './rate-limit-resolver';
+import { RateLimitInstrumentation } from './rate-limit-instrumentation';
 
 /**
  * Applies rate limit definitions with the same algorithm for every transport. The resolver registered for the transport
@@ -13,6 +14,7 @@ import { RateLimitResolver } from './rate-limit-resolver';
 export class RateLimitProcessor implements Processable {
     private static readonly resolvers = new Map<ExecutionTransport, RateLimitResolver>();
     private static readonly stores = new Map<ExecutionTransport, RateLimitStore>();
+    private static instrumentation?: RateLimitInstrumentation;
 
     /** Registers the resolver that identifies the clients of a transport. Passing undefined removes it. */
     public static registerRateLimit(transport: ExecutionTransport, resolver?: RateLimitResolver): void {
@@ -32,7 +34,16 @@ export class RateLimitProcessor implements Processable {
     }
 
     /**
+     * Registers the hook that observes the rejected requests of every transport, such as the one of the `TelemetryPlugin`. Only one hook
+     * is registered: a new one replaces the previous one. Passing undefined removes it.
+     */
+    public static registerInstrumentation(instrumentation?: RateLimitInstrumentation): void {
+        this.instrumentation = instrumentation;
+    }
+
+    /**
      * Counts the request of the context against the definition.
+     * When the request is rejected, the `RateLimitInstrumentation`, if any, is notified.
      * @returns The decision, or `undefined` when there is no definition, or no resolver or no store is registered for the transport.
      */
     public async process(definition: RateLimitDefinition | undefined, context: ExecutionContext): Promise<RateLimitDecision | undefined> {
@@ -43,7 +54,9 @@ export class RateLimitProcessor implements Processable {
         if (!resolver || !store) return undefined;
 
         const clientId = await resolver.resolve(context);
-        return await store.consume(this.getKey(context, clientId), definition);
+        const decision = await store.consume(this.getKey(context, clientId), definition);
+        if (!decision.allowed) RateLimitProcessor.instrumentation?.rejected(context, decision);
+        return decision;
     }
 
     /**

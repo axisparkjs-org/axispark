@@ -7,6 +7,7 @@ export * from './host';
 export * from './implementations';
 export * from './plugin';
 export * from './routes';
+export * from './server';
 export * from './types';
 export * from './version';
 export * from './metadata';

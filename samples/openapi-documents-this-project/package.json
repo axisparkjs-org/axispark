@@ -31,6 +31,7 @@
         "@axisparkjs/http": "0.0.2",
         "@axisparkjs/http-express": "0.0.2",
         "@axisparkjs/openapi": "0.0.2",
+        "@axisparkjs/security": "0.0.2",
         "@axisparkjs/logger": "0.0.2"
     }
 }

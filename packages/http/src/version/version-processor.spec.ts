@@ -25,6 +25,7 @@ describe('VersionProcessor', () => {
         signal: new AbortController().signal,
         host: undefined,
         version: undefined,
+        route: {} as any,
         error: undefined
     });
 

@@ -415,6 +415,32 @@ describe('ExecutionPlanner', () => {
             await expect(planner.plan(firstContext)).resolves.toBe(firstPlan);
             await expect(planner.plan(secondContext)).resolves.toBe(secondPlan);
         });
+
+        it('should generate a plan per transport for the same handler', async () => {
+            const httpGuard = createStep(StepType.Guard, true, ExecutionTransport.Http);
+            const webSocketGuard = createStep(StepType.Guard, true, ExecutionTransport.WebSocket);
+            stepGenerator.generate = jest.fn().mockResolvedValue([httpGuard, webSocketGuard]);
+
+            const httpPlan = await planner.plan(createContext(ExecutionTransport.Http));
+            const webSocketPlan = await planner.plan(createContext(ExecutionTransport.WebSocket));
+
+            expect(stepGenerator.generate).toHaveBeenCalledTimes(2);
+            expect(httpPlan).not.toBe(webSocketPlan);
+            expect(httpPlan.before).toEqual([httpGuard]);
+            expect(webSocketPlan.before).toEqual([webSocketGuard]);
+            await expect(planner.plan(createContext(ExecutionTransport.Http))).resolves.toBe(httpPlan);
+            await expect(planner.plan(createContext(ExecutionTransport.WebSocket))).resolves.toBe(webSocketPlan);
+        });
+
+        it('should generate the timeout and the cache with the transport of each plan', async () => {
+            await planner.plan(createContext(ExecutionTransport.Http));
+            await planner.plan(createContext(ExecutionTransport.Grpc));
+
+            expect(timeoutGenerator.generate).toHaveBeenNthCalledWith(1, expect.objectContaining({ transport: ExecutionTransport.Http }));
+            expect(timeoutGenerator.generate).toHaveBeenNthCalledWith(2, expect.objectContaining({ transport: ExecutionTransport.Grpc }));
+            expect(cacheGenerator.generate).toHaveBeenNthCalledWith(1, expect.objectContaining({ transport: ExecutionTransport.Http }));
+            expect(cacheGenerator.generate).toHaveBeenNthCalledWith(2, expect.objectContaining({ transport: ExecutionTransport.Grpc }));
+        });
     });
     describe('concurrent generation', () => {
         it('should generate the plan of a handler once for concurrent first executions', async () => {

@@ -1,16 +1,16 @@
 import { AxiSparkCore } from '@axisparkjs/core';
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { HttpPlugin } from '@axisparkjs/http';
 import { FastifyHttpAdapter } from '@axisparkjs/http-fastify';
 import { app } from '@axisparkjs/samples/feel-secured/src/app';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe('Feel Secured App', () => {
-    const port = 3000;
+    const port = E2eTestFactory.port;
     let core: AxiSparkCore;
     const baseUrl = `http://localhost:${port}/api`;
 
     beforeAll(async () => {
-        core = AxiSparkTestFactory.create({ app });
+        core = E2eTestFactory.create({ app });
         await core.init();
         await core.run();
     });

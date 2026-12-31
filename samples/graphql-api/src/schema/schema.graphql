@@ -1,0 +1,21 @@
+type Query {
+    user(id: ID!): User
+    users: [User!]!
+    me: User
+    slow: String
+    fail: String
+    limited: String
+    wasCancelled: Boolean!
+    batches: Int!
+    unauthorized: String
+    notResolved: String
+}
+
+type Mutation {
+    createUser(input: CreateUserInput!): User!
+}
+
+type Subscription {
+    countdown(from: Int!): Int!
+    ticks: Int!
+}

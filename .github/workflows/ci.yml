@@ -57,6 +57,10 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
 
+      - name: Start services for e2e tests
+        if: steps.changes.outputs.e2e == 'true'
+        run: npm run test:docker:up
+
       - name: Install dependencies
         run: npm ci
 
@@ -75,14 +79,16 @@ jobs:
       - name: Build the project
         run: npm run ${{ steps.changes.outputs.full == 'true' && 'build' || 'ci:build' }}
 
-        # Run build for cli if not already built by the main build step
-      - name: Build CLI package if not already built
+        # The CLI e2e specs run the compiled packages: the CLI, and the packages of the samples they copy (openapi-command uses the
+        # openapi-documents-this-project sample, with both HTTP adapters and the security plugin). Build them, with their dependencies, if the
+        # main build step did not.
+      - name: Build the packages of the CLI e2e tests if not already built
         if: steps.changes.outputs.full == 'false'
-        run: npm run build --workspace=@axisparkjs/cli
+        run: npm run build -- --filter=@axisparkjs/cli --filter=@axisparkjs/openapi --filter=@axisparkjs/http-express --filter=@axisparkjs/http-fastify --filter=@axisparkjs/security
 
-      - name: Start services for e2e tests
+      - name: Wait for services for e2e tests
         if: steps.changes.outputs.e2e == 'true'
-        run: npm run test:docker:up
+        run: npm run test:docker:up:wait
 
       - name: Run e2e tests
         if: steps.changes.outputs.e2e == 'true'

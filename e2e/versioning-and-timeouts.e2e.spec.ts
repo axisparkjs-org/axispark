@@ -1,5 +1,4 @@
 import { request as httpRequest } from 'node:http';
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { HttpPlugin } from '@axisparkjs/http';
 import { app as appExpress } from '@axisparkjs/samples/versioning-and-timeouts/src/app-express';
@@ -7,6 +6,7 @@ import { app as appFasitfy } from '@axisparkjs/samples/versioning-and-timeouts/s
 import { reportRuns } from '@axisparkjs/samples/versioning-and-timeouts/src/controller';
 import { ExpressHttpAdapter } from '@axisparkjs/http-express';
 import { FastifyHttpAdapter } from '@axisparkjs/http-fastify';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe.each([
     { name: 'Express', app: appExpress },
@@ -15,7 +15,7 @@ describe.each([
     let axiSparkCore: AxiSparkCore;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({
+        axiSparkCore = E2eTestFactory.create({
             app
         });
         await axiSparkCore.init();
@@ -36,14 +36,14 @@ describe.each([
                     basePath: '/api',
                     adapter: name === 'Express' ? ExpressHttpAdapter : FastifyHttpAdapter,
                     plugin: HttpPlugin,
-                    port: 3000
+                    port: E2eTestFactory.port
                 })
             }
         ]);
     });
 
     it('should handle GET requests to /v1/versions', async () => {
-        const response = await fetch('http://localhost:3000/api/v1/versions', {
+        const response = await fetch(`${E2eTestFactory.url}/api/v1/versions`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -51,7 +51,7 @@ describe.each([
     });
 
     it('should handle GET requests to /v2/versions', async () => {
-        const response = await fetch('http://localhost:3000/api/v2/versions', {
+        const response = await fetch(`${E2eTestFactory.url}/api/v2/versions`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -59,7 +59,7 @@ describe.each([
     });
 
     it('should handle GET requests to /v3/versions', async () => {
-        const response = await fetch('http://localhost:3000/api/v3/versions', {
+        const response = await fetch(`${E2eTestFactory.url}/api/v3/versions`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -67,7 +67,7 @@ describe.each([
     });
 
     it('should fail GET requests to /v4/versions', async () => {
-        const response = await fetch('http://localhost:3000/api/v4/versions', {
+        const response = await fetch(`${E2eTestFactory.url}/api/v4/versions`, {
             method: 'GET'
         });
         expect(response.status).toBe(400);
@@ -75,7 +75,7 @@ describe.each([
     });
 
     it('should handle GET requests to /timeouts and timeout after 0.3 seconds', async () => {
-        const response = await fetch('http://localhost:3000/api/v1/timeouts', {
+        const response = await fetch(`${E2eTestFactory.url}/api/v1/timeouts`, {
             method: 'GET'
         });
         expect(response.status).toBe(408);
@@ -83,7 +83,7 @@ describe.each([
     });
 
     it('should handle GET requests to /timeouts/no-timeout and return a response', async () => {
-        const response = await fetch('http://localhost:3000/api/v1/timeouts/no-timeout', {
+        const response = await fetch(`${E2eTestFactory.url}/api/v1/timeouts/no-timeout`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -92,7 +92,7 @@ describe.each([
 
     it('should handle GET requests to /timeouts/disabled-timeout with @NoTimeout() and return a response after the default timeout', async () => {
         const start = Date.now();
-        const response = await fetch('http://localhost:3000/api/v1/timeouts/disabled-timeout', {
+        const response = await fetch(`${E2eTestFactory.url}/api/v1/timeouts/disabled-timeout`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -101,7 +101,7 @@ describe.each([
     });
 
     it('should handle GET requests to /timeouts-disabled with @NoTimeout() in the class and return a response', async () => {
-        const response = await fetch('http://localhost:3000/api/v1/timeouts-disabled', {
+        const response = await fetch(`${E2eTestFactory.url}/api/v1/timeouts-disabled`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -109,7 +109,7 @@ describe.each([
     });
 
     it('should handle GET requests to /timeouts-disabled/method-timeout and timeout after the time of the method', async () => {
-        const response = await fetch('http://localhost:3000/api/v1/timeouts-disabled/method-timeout', {
+        const response = await fetch(`${E2eTestFactory.url}/api/v1/timeouts-disabled/method-timeout`, {
             method: 'GET'
         });
         expect(response.status).toBe(408);
@@ -117,7 +117,7 @@ describe.each([
     });
 
     it('should handle GET requests to /timeouts/throw-timeout and timeout after 0.3 seconds', async () => {
-        const response = await fetch('http://localhost:3000/api/v1/timeouts/throw-timeout', {
+        const response = await fetch(`${E2eTestFactory.url}/api/v1/timeouts/throw-timeout`, {
             method: 'GET'
         });
         expect(response.status).toBe(408);
@@ -125,13 +125,13 @@ describe.each([
     });
 
     it('should handle GET requests to /timeouts/throw-timeout and handle GET requests to /timeouts/no-timeout', async () => {
-        const response = await fetch('http://localhost:3000/api/v1/timeouts/throw-timeout', {
+        const response = await fetch(`${E2eTestFactory.url}/api/v1/timeouts/throw-timeout`, {
             method: 'GET'
         });
         expect(response.status).toBe(408);
         expect(await response.json()).toEqual(expect.objectContaining({ error: 'Request timeout after 300 ms' }));
 
-        const response2 = await fetch('http://localhost:3000/api/v1/timeouts/no-timeout', {
+        const response2 = await fetch(`${E2eTestFactory.url}/api/v1/timeouts/no-timeout`, {
             method: 'GET'
         });
         expect(response2.status).toBe(200);
@@ -139,7 +139,7 @@ describe.each([
     });
 
     it('should abort the signal of a handler that times out and stop its work', async () => {
-        const response = await fetch('http://localhost:3000/api/v1/reports/timed');
+        const response = await fetch(`${E2eTestFactory.url}/api/v1/reports/timed`);
 
         expect(response.status).toBe(408);
         expect(await response.json()).toEqual(expect.objectContaining({ error: 'Request timeout after 200 ms' }));
@@ -151,7 +151,7 @@ describe.each([
 
     it('should abort the signal of a handler when the client disconnects', async () => {
         // A dedicated connection, closed by the client while the handler is running.
-        const request = httpRequest('http://localhost:3000/api/v1/reports/long', { agent: false });
+        const request = httpRequest(`${E2eTestFactory.url}/api/v1/reports/long`, { agent: false });
         request.on('error', () => undefined);
         request.end();
         await new Promise((resolve) => setTimeout(resolve, 150));

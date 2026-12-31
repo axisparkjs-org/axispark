@@ -1,10 +1,12 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { InstrumentationRunner } from '@axisparkjs/common';
 import { Inject, Injectable } from '@axisparkjs/di';
 import { Lock, LockStore } from '@axisparkjs/store';
 import { JobDefinition, JobExclusivity } from '../jobs/job-definition';
 import { Logger } from '@axisparkjs/logger';
 import { SCHEDULE_LOGGER } from '../di';
 import { SchedulerError } from '../errors';
+import { JobExecutionResult, JobInstrumentation, JobSkipReason } from './job-instrumentation';
 
 /**
  * The maximum delay accepted by Node.js timers (2^31 - 1 ms, about 24.8 days).
@@ -40,6 +42,7 @@ interface RunningExecution {
  */
 @Injectable()
 export class SchedulerRunner {
+    private static instrumentation?: JobInstrumentation;
     /** The pending timer of each scheduled job. */
     private readonly timers = new Map<string, NodeJS.Timeout>();
     /** The execution in progress of each job. */
@@ -50,6 +53,15 @@ export class SchedulerRunner {
     private lockStore?: LockStore;
 
     constructor(@Inject(SCHEDULE_LOGGER) private readonly logger: Logger) {}
+
+    /**
+     * Registers the hook that observes the occurrences of the jobs, such as the one of the `TelemetryPlugin`. Only one hook is registered:
+     * a new one replaces the previous one. Passing undefined removes it. Without a hook, the jobs run as usual.
+     * @param instrumentation The hook, or undefined to remove it.
+     */
+    public static registerInstrumentation(instrumentation?: JobInstrumentation): void {
+        this.instrumentation = instrumentation;
+    }
 
     /**
      * Sets the store of the locks of the exclusive jobs. The `SchedulePlugin` calls it when it starts, with the store created by the
@@ -194,13 +206,19 @@ export class SchedulerRunner {
     }
 
     /**
-     * Executes an occurrence of a job, logs its errors and schedules the next occurrence while the job is enabled.
+     * Executes an occurrence of a job, through the `JobInstrumentation` if any, and schedules the next occurrence while the job is enabled.
      */
     private async execute(job: JobDefinition, scheduledAt: Date, execution: RunningExecution, timer: NodeJS.Timeout): Promise<void> {
         try {
-            await this.run(job, scheduledAt, execution);
+            const instrumentation = SchedulerRunner.instrumentation;
+            if (!instrumentation) await this.runOccurrence(job, scheduledAt, execution);
+            else
+                await InstrumentationRunner.run(
+                    (next) => instrumentation.wrap(job, scheduledAt, next),
+                    () => this.runOccurrence(job, scheduledAt, execution)
+                );
         } catch (error) {
-            this.logger.error(`Error executing job ${job.name}`, error as Error);
+            this.logger.error(`Error in the instrumentation of job ${job.name}`, error as Error);
         } finally {
             if (this.executions.get(job.name) === execution) this.executions.delete(job.name);
             // The job may have been stopped, or stopped and started again, while it was executing.
@@ -212,31 +230,53 @@ export class SchedulerRunner {
     }
 
     /**
+     * Executes an occurrence of a job and logs its errors.
+     * @returns The result of the occurrence. The errors of the job are results, so it never rejects.
+     */
+    private async runOccurrence(job: JobDefinition, scheduledAt: Date, execution: RunningExecution): Promise<JobExecutionResult> {
+        try {
+            return await this.run(job, scheduledAt, execution);
+        } catch (error) {
+            this.logger.error(`Error executing job ${job.name}`, error as Error);
+            return { outcome: 'failed', error: error as Error };
+        }
+    }
+
+    /**
      * Executes an occurrence of a job. Exclusive jobs are executed only when this instance acquires their lock.
      * @param job The job.
      * @param scheduledAt The scheduled time of the occurrence.
      * @param execution The execution in progress.
      */
-    private async run(job: JobDefinition, scheduledAt: Date, execution: RunningExecution): Promise<void> {
+    private async run(job: JobDefinition, scheduledAt: Date, execution: RunningExecution): Promise<JobExecutionResult> {
         const signal = execution.controller.signal;
         const exclusive = job.exclusive;
-        if (!exclusive) return await job.execute(signal);
+        if (!exclusive) {
+            await job.execute(signal);
+            return { outcome: 'executed' };
+        }
 
-        const lock = await this.acquire(job, exclusive, scheduledAt);
+        const { lock, skipReason, error } = await this.acquire(job, exclusive, scheduledAt);
         if (!lock) {
             job.skipExecution();
-            return;
+            return { outcome: 'skipped', skipReason, error };
         }
 
         if (exclusive.mode === 'once-per-occurrence') {
             // The lock is not released, so an instance whose clock is behind never runs the same occurrence again. It expires with its ttl.
-            return await job.execute(signal);
+            await job.execute(signal);
+        } else {
+            await this.executeWhileLocked(job, lock, exclusive.ttl ?? DEFAULT_NO_OVERLAP_LOCK_TTL, execution);
         }
-
-        await this.executeWhileLocked(job, lock, exclusive.ttl ?? DEFAULT_NO_OVERLAP_LOCK_TTL, execution);
+        return { outcome: 'executed' };
     }
 
-    private async acquire(job: JobDefinition, exclusive: JobExclusivity, scheduledAt: Date): Promise<Lock | undefined> {
+    /** Acquires the lock of an occurrence of an exclusive job, or tells why it was not acquired. */
+    private async acquire(
+        job: JobDefinition,
+        exclusive: JobExclusivity,
+        scheduledAt: Date
+    ): Promise<{ lock?: Lock; skipReason?: JobSkipReason; error?: Error }> {
         if (!this.lockStore) throw new SchedulerError(`Job ${job.name} is exclusive, but no lock store is registered.`);
 
         const [key, ttl] =
@@ -252,18 +292,21 @@ export class SchedulerRunner {
             lock = await this.lockStore.acquire(key, ttl);
         } catch (error) {
             this.logger.error(`Job ${job.name} skipped because its lock could not be acquired`, error as Error);
-            return undefined;
+            return { skipReason: 'lock_error', error: error as Error };
         }
 
-        if (!lock) this.logger.debug(`Job ${job.name} skipped because another instance holds its lock`);
-        return lock;
+        if (lock) return { lock };
+        this.logger.debug(`Job ${job.name} skipped because another instance holds its lock`);
+        return { skipReason: 'locked' };
     }
 
     private async executeWhileLocked(job: JobDefinition, lock: Lock, ttl: number, execution: RunningExecution): Promise<void> {
         const extendLock = () =>
             lock.extend(ttl).then(
                 (extended) => {
-                    if (!extended) this.logger.warn(`Job ${job.name} lost its lock while running`);
+                    if (extended) return;
+                    this.logger.warn(`Job ${job.name} lost its lock while running`);
+                    SchedulerRunner.instrumentation?.lockLost?.(job);
                 },
                 (error: Error) => this.logger.error(`Job ${job.name} could not extend its lock`, error)
             );
@@ -291,6 +334,7 @@ export class SchedulerRunner {
 
         const rescheduledExecutionTime = job.getNextExecutionTimeAfter(new Date());
         if (rescheduledExecutionTime) {
+            SchedulerRunner.instrumentation?.missed?.(job, nextExecutionTime);
             this.logger.warn(
                 `Job ${job.name} skipped the executions missed since ${nextExecutionTime.toISOString()}. Next execution at ${rescheduledExecutionTime.toISOString()}`
             );

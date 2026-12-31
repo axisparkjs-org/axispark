@@ -37,6 +37,29 @@ describe('RateLimitProcessor', () => {
         expect(resolver.resolve).toHaveBeenCalledWith(expect.objectContaining({ transport: ExecutionTransport.Http }));
     });
 
+    it('notifies the registered instrumentation of the rejected requests only', async () => {
+        const instrumentation = { rejected: jest.fn() };
+        RateLimitProcessor.registerInstrumentation(instrumentation);
+        RateLimitProcessor.registerRateLimit(ExecutionTransport.Http, resolverOf('127.0.0.1'));
+        const definition = new RateLimitDefinition(1_000, 1);
+        const ctx = context();
+
+        try {
+            await processor.process(definition, ctx);
+            expect(instrumentation.rejected).not.toHaveBeenCalled();
+
+            const decision = await processor.process(definition, ctx);
+            expect(instrumentation.rejected).toHaveBeenCalledTimes(1);
+            expect(instrumentation.rejected).toHaveBeenCalledWith(ctx, decision);
+
+            RateLimitProcessor.registerInstrumentation(undefined);
+            await processor.process(definition, ctx);
+            expect(instrumentation.rejected).toHaveBeenCalledTimes(1);
+        } finally {
+            RateLimitProcessor.registerInstrumentation(undefined);
+        }
+    });
+
     it('applies the sliding window of the definition', async () => {
         const definition = new RateLimitDefinition(1_000, 2);
         RateLimitProcessor.registerRateLimit(ExecutionTransport.Http, resolverOf('127.0.0.1'));

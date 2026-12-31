@@ -1,10 +1,10 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { HttpPlugin } from '@axisparkjs/http';
 import { app as appExpress } from '@axisparkjs/samples/sessions-and-cookies/src/app-express';
 import { app as appFasitfy } from '@axisparkjs/samples/sessions-and-cookies/src/app-fastify';
 import { ExpressHttpAdapter } from '@axisparkjs/http-express';
 import { FastifyHttpAdapter } from '@axisparkjs/http-fastify';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe.each([
     { name: 'Express', app: appExpress },
@@ -13,7 +13,7 @@ describe.each([
     let axiSparkCore: AxiSparkCore;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({
+        axiSparkCore = E2eTestFactory.create({
             app
         });
         await axiSparkCore.init();
@@ -33,7 +33,7 @@ describe.each([
                 options: expect.objectContaining({
                     adapter: name === 'Express' ? ExpressHttpAdapter : FastifyHttpAdapter,
                     plugin: HttpPlugin,
-                    port: 3000,
+                    port: E2eTestFactory.port,
                     cookies: true,
                     session: true
                 })
@@ -42,7 +42,7 @@ describe.each([
     });
 
     it('should handle GET requests to /sessions and sessionId to be defined', async () => {
-        const response = await fetch('http://localhost:3000/sessions', {
+        const response = await fetch(`${E2eTestFactory.url}/sessions`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -50,14 +50,14 @@ describe.each([
     });
 
     it('should handle 2 GET requests to /sessions and sessionId to be the same', async () => {
-        const response1 = await fetch('http://localhost:3000/sessions', {
+        const response1 = await fetch(`${E2eTestFactory.url}/sessions`, {
             method: 'GET'
         });
         expect(response1.status).toBe(200);
         const sessionId1 = await response1.text();
         expect(sessionId1).toBeDefined();
 
-        const response2 = await fetch('http://localhost:3000/sessions', {
+        const response2 = await fetch(`${E2eTestFactory.url}/sessions`, {
             method: 'GET',
             headers: {
                 Cookie: response1.headers.get('set-cookie') ?? ''
@@ -71,7 +71,7 @@ describe.each([
     });
 
     it('should handle POST requests to /sessions/data and set session data', async () => {
-        const response1 = await fetch('http://localhost:3000/sessions/data', {
+        const response1 = await fetch(`${E2eTestFactory.url}/sessions/data`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -82,7 +82,7 @@ describe.each([
         const sessionData1 = await response1.json();
         expect(sessionData1).toEqual({ data: 'test' });
 
-        const response2 = await fetch('http://localhost:3000/sessions/data', {
+        const response2 = await fetch(`${E2eTestFactory.url}/sessions/data`, {
             method: 'GET',
             headers: {
                 Cookie: response1.headers.get('set-cookie') ?? ''
@@ -94,7 +94,7 @@ describe.each([
     });
 
     it('should handle DELETE requests to /sessions/data and delete session data', async () => {
-        const response1 = await fetch('http://localhost:3000/sessions/data', {
+        const response1 = await fetch(`${E2eTestFactory.url}/sessions/data`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -105,7 +105,7 @@ describe.each([
         const sessionData1 = await response1.json();
         expect(sessionData1).toEqual({ data: 'test' });
 
-        const response2 = await fetch('http://localhost:3000/sessions/data', {
+        const response2 = await fetch(`${E2eTestFactory.url}/sessions/data`, {
             method: 'DELETE',
             headers: {
                 Cookie: response1.headers.get('set-cookie') ?? ''
@@ -115,7 +115,7 @@ describe.each([
     });
 
     it('should handle GET requests to /sessions/data and return undefined if no session data', async () => {
-        const response = await fetch('http://localhost:3000/sessions/data', {
+        const response = await fetch(`${E2eTestFactory.url}/sessions/data`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -124,7 +124,7 @@ describe.each([
     });
 
     it('should handle GET requests to /cookies and return cookies', async () => {
-        const response = await fetch('http://localhost:3000/cookies', {
+        const response = await fetch(`${E2eTestFactory.url}/cookies`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -133,7 +133,7 @@ describe.each([
     });
 
     it('should handle POST requests to /cookies and set a cookie', async () => {
-        const response1 = await fetch('http://localhost:3000/cookies', {
+        const response1 = await fetch(`${E2eTestFactory.url}/cookies`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -142,7 +142,7 @@ describe.each([
         });
         expect(response1.status).toBe(201);
 
-        const response2 = await fetch('http://localhost:3000/cookies', {
+        const response2 = await fetch(`${E2eTestFactory.url}/cookies`, {
             method: 'GET',
             headers: {
                 Cookie: response1.headers.get('set-cookie') ?? ''
@@ -154,7 +154,7 @@ describe.each([
     });
 
     it('should handle DELETE requests to /cookies/:name and delete a cookie', async () => {
-        const response1 = await fetch('http://localhost:3000/cookies', {
+        const response1 = await fetch(`${E2eTestFactory.url}/cookies`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -163,7 +163,7 @@ describe.each([
         });
         expect(response1.status).toBe(201);
 
-        const response2 = await fetch('http://localhost:3000/cookies/testCookie', {
+        const response2 = await fetch(`${E2eTestFactory.url}/cookies/testCookie`, {
             method: 'DELETE',
             headers: {
                 Cookie: response1.headers.get('set-cookie') ?? ''
@@ -171,7 +171,7 @@ describe.each([
         });
         expect(response2.status).toBe(204);
 
-        const response3 = await fetch('http://localhost:3000/cookies', {
+        const response3 = await fetch(`${E2eTestFactory.url}/cookies`, {
             method: 'GET',
             headers: {
                 Cookie: response2.headers.get('set-cookie') ?? ''

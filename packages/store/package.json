@@ -1,6 +1,6 @@
 {
     "name": "@axisparkjs/store",
-    "version": "1.6.1",
+    "version": "1.7.0",
     "description": "AxiSpark.js - The Ultimate Node.js Framework - @axisparkjs/store",
     "author": "Pablo Gálvez Ortuño",
     "license": "Apache-2.0",
@@ -40,14 +40,14 @@
         "build": "tsc -b tsconfig.build.json",
         "prettier": "prettier --config ../../.prettierrc.json --ignore-path ../../.prettierignore '**/*.{ts,js,mjs,json,md,html,css,scss}' --check",
         "lint": "eslint --config ../../eslint.config.mjs .",
-        "test:unit": "export NODE_ENV=test && jest --config jest.config.ts",
+        "test:unit": "export NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules && jest --config jest.config.ts",
         "sonar": "sonar-scanner -Dsonar.projectKey=axisparkjs-store"
     },
     "engines": {
         "node": ">= 24"
     },
     "dependencies": {
-        "@axisparkjs/di": "1.6.1",
-        "@axisparkjs/logger": "1.6.1"
+        "@axisparkjs/di": "1.7.0",
+        "@axisparkjs/logger": "1.7.0"
     }
 }

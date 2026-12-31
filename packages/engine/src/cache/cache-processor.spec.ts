@@ -327,6 +327,82 @@ describe('CacheProcessor', () => {
         });
     });
 
+    describe('instrumentation', () => {
+        const flush = () => new Promise((resolve) => setImmediate(resolve));
+        let instrumentation: { request: jest.Mock };
+
+        beforeEach(() => {
+            instrumentation = { request: jest.fn() };
+            CacheProcessor.registerInstrumentation(instrumentation);
+        });
+
+        afterEach(() => {
+            CacheProcessor.registerInstrumentation(undefined);
+        });
+
+        it('reports a miss when the handler is invoked and a hit when the result is read from the store', async () => {
+            const definition = new CacheDefinition(1_000);
+            const ctx = context();
+
+            await processor.process(definition, ctx, async () => 'value');
+            await processor.process(definition, ctx, async () => 'other');
+
+            expect(instrumentation.request.mock.calls).toEqual([
+                [ctx, 'miss'],
+                [ctx, 'hit']
+            ]);
+        });
+
+        it('reports a miss when the store fails', async () => {
+            CacheProcessor.registerCacheStore(ExecutionTransport.Http, failingStore());
+
+            await processor.process(new CacheDefinition(1_000), context(), async () => 'value');
+
+            expect(instrumentation.request).toHaveBeenCalledWith(expect.anything(), 'miss');
+        });
+
+        it('reports a hit for the requests that share the result of a running invocation', async () => {
+            let resolve: (value: unknown) => void = () => undefined;
+            const invoke = jest.fn().mockReturnValueOnce(new Promise((res) => (resolve = res)));
+            const definition = new CacheDefinition(1_000);
+
+            const leader = processor.process(definition, context(), invoke);
+            await flush();
+            const waiting = processor.process(definition, context(), invoke);
+            await flush();
+            resolve('shared');
+            await Promise.all([leader, waiting]);
+
+            expect(instrumentation.request.mock.calls.map(([, outcome]) => outcome)).toEqual(['miss', 'hit']);
+        });
+
+        it('reports a miss for the requests that invoke the handler after a running invocation that is not cached', async () => {
+            let reject: (error: unknown) => void = () => undefined;
+            const invoke = jest
+                .fn()
+                .mockReturnValueOnce(new Promise((_res, rej) => (reject = rej)))
+                .mockResolvedValue('retry');
+            const definition = new CacheDefinition(1_000);
+
+            const leader = processor.process(definition, context(), invoke).catch(() => undefined);
+            await flush();
+            const waiting = processor.process(definition, context(), invoke);
+            await flush();
+            reject(new Error('failure'));
+            await Promise.all([leader, waiting]);
+
+            expect(instrumentation.request.mock.calls.map(([, outcome]) => outcome)).toEqual(['miss', 'miss']);
+        });
+
+        it('does not report the requests that are not cached', async () => {
+            await processor.process(undefined, context(), async () => 'value');
+            CacheProcessor.registerCache(ExecutionTransport.Http, resolverOf(undefined));
+            await processor.process(new CacheDefinition(1_000), context(), async () => 'value');
+
+            expect(instrumentation.request).not.toHaveBeenCalled();
+        });
+    });
+
     describe('generations in memory', () => {
         const countingStore = () => {
             const inner = new InMemoryCacheStore();

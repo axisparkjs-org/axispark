@@ -49,6 +49,8 @@ interface HealthCheckState {
 export class HealthEngine {
     private readonly registeredChecks: HealthCheckEntry[] = [];
     private readonly checkStates = new WeakMap<object, HealthCheckState>();
+    /** The last result of each check that has run, by the key of the check, in the order the checks first ran. */
+    private readonly lastResults = new Map<object, HealthData>();
     private decoratedChecks?: HealthCheckEntry[];
 
     constructor(
@@ -123,6 +125,16 @@ export class HealthEngine {
         return healthDatas[0];
     }
 
+    /**
+     * Returns the last result of each health check (registered or decorated with `@HealthCheck`) that has run, without running them. It is
+     * used by the metrics of the `TelemetryPlugin`, so collecting the metrics never runs the checks: the results are updated when the
+     * health is checked, such as by the health endpoint or the probes of an orchestrator.
+     * @returns The last `HealthData` of each check that has run at least once, empty when the health has not been checked yet.
+     */
+    public getLastResults(): HealthData[] {
+        return [...this.lastResults.values()];
+    }
+
     /* The checks decorated with @HealthCheck, read from the registry and the metadata on the first health check, after the scan. */
     private getDecoratedChecks(): HealthCheckEntry[] {
         this.decoratedChecks ??= ClassRegistry.getWithMetadata(MetadataKeys.HEALTH_CHECK).map((target) => {
@@ -157,6 +169,7 @@ export class HealthEngine {
         const current = state;
         current.pending = this.runCheck(check).then((data) => {
             current.pending = undefined;
+            this.lastResults.set(check.key, data);
             if (ttl > 0) {
                 current.data = data;
                 current.expiresAt = Date.now() + ttl;

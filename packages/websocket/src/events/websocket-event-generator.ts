@@ -29,12 +29,12 @@ export class WebSocketEventGenerator implements Generator<WebSocketEventDefiniti
             const eventsMetadata = Metadata.get<WebSocketEventMetadata[]>(MetadataKeys.WEBSOCKET_EVENT, websocket) ?? [];
 
             for (const eventMetadata of eventsMetadata) {
-                const eventDefinition = new WebSocketEventDefinition(
+                const eventDefinition: WebSocketEventDefinition = new WebSocketEventDefinition(
                     eventMetadata.target,
                     eventMetadata.propertyKey,
                     this.normalizeNamespace(websocketMetadata.namespace),
                     eventMetadata.event,
-                    async (context) => await this.websocketEngine.execute(this.fillContext(context, eventMetadata))
+                    async (context) => await this.websocketEngine.execute(this.fillContext(context, eventDefinition))
                 );
                 websocketEvents.push(eventDefinition);
             }
@@ -49,11 +49,12 @@ export class WebSocketEventGenerator implements Generator<WebSocketEventDefiniti
         return namespace;
     }
 
-    private fillContext(context: Pick<WebSocketContext, 'message' | 'connection'>, eventMetadata: WebSocketEventMetadata): WebSocketContext {
+    private fillContext(context: Pick<WebSocketContext, 'message' | 'connection'>, definition: WebSocketEventDefinition): WebSocketContext {
         return {
             ...context,
-            target: eventMetadata.target,
-            propertyKey: eventMetadata.propertyKey,
+            target: definition.target,
+            propertyKey: definition.propertyKey,
+            definition,
             scopedContainer: this.scopedContainerManager.create(),
             transport: ExecutionTransport.WebSocket,
             // The engine replaces it with the signal of the execution, aborted when this one is.

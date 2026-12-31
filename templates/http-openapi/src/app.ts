@@ -27,6 +27,7 @@ app.use(
             title: 'Example API',
             version: '1.0.0',
             description: 'A small API documented with AxiSpark OpenAPI.'
-        }
+        },
+        ui: 'scalar'
     })
 );

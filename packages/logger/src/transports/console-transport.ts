@@ -20,10 +20,19 @@ const BUFFER_SIZE = 4096;
 /* One stream for every console transport of the process, so the entries of different transports keep their order. */
 let stdout: SonicBoom | undefined;
 let flushScheduled = false;
+/* The bytes sent to the stream that are not yet written to the standard output. */
+let pendingBytes = 0;
 
 function getStdout(): SonicBoom {
     if (!stdout) {
         const stream = new SonicBoom({ fd: process.stdout.fd ?? 1, sync: false, minLength: BUFFER_SIZE });
+        stream.on('write', (bytes: number) => {
+            pendingBytes -= bytes;
+        });
+        // `flush` does nothing while a write is in progress, so the entries added during that write are flushed when it ends.
+        stream.on('drain', () => {
+            if (pendingBytes > 0) stream.flush();
+        });
         process.on('exit', () => {
             try {
                 stream.flushSync();
@@ -54,7 +63,9 @@ export class ConsoleTransport extends LogTransport {
             return;
         }
         const stream = getStdout();
-        stream.write(line + '\n');
+        const data = line + '\n';
+        pendingBytes += Buffer.byteLength(data);
+        stream.write(data);
         if (flushScheduled) return;
         flushScheduled = true;
         setImmediate(() => {
@@ -67,7 +78,11 @@ export class ConsoleTransport extends LogTransport {
     override async flush(): Promise<void> {
         if (!stdout) return;
         const stream = stdout;
-        // The callback receives an error when the stream is closed: there is nothing else to write then.
-        await new Promise<void>((resolve) => stream.flush(() => resolve()));
+        let previousBytes: number;
+        // A flush during a write only waits for that write, so it is repeated while it writes entries. It stops when the stream is closed.
+        do {
+            previousBytes = pendingBytes;
+            await new Promise<void>((resolve) => stream.flush(() => resolve()));
+        } while (pendingBytes > 0 && pendingBytes < previousBytes);
     }
 }

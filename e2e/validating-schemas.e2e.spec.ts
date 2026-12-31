@@ -1,12 +1,12 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { app as appExpress } from '@axisparkjs/samples/validating-schemas/src/app-express';
 import { app as appFastify } from '@axisparkjs/samples/validating-schemas/src/app-fastify';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 const validUser = { email: 'user@axispark.dev', name: 'Ada', age: 30 };
 
 const post = (path: string, body: unknown) =>
-    fetch(`http://localhost:3000/api/users${path}`, {
+    fetch(`${E2eTestFactory.url}/api/users${path}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
@@ -23,7 +23,7 @@ describe.each([
     let axiSparkCore: AxiSparkCore;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({
+        axiSparkCore = E2eTestFactory.create({
             app
         });
         await axiSparkCore.init();
@@ -95,7 +95,7 @@ describe.each([
     });
 
     describe('built-in pipe-steps', () => {
-        const get = (path: string) => fetch(`http://localhost:3000/api/orders${path}`);
+        const get = (path: string) => fetch(`${E2eTestFactory.url}/api/orders${path}`);
 
         it('should use the default values of the missing query parameters', async () => {
             const response = await get('');

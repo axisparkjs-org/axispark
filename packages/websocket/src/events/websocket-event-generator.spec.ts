@@ -25,6 +25,7 @@ describe('WebSocketEventGenerator', () => {
                 ...context,
                 target: Controller,
                 propertyKey: 'handle',
+                definition,
                 scopedContainer: { scoped: true },
                 transport: ExecutionTransport.WebSocket,
                 error: undefined

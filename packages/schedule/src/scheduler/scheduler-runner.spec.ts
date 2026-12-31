@@ -765,4 +765,127 @@ describe('SchedulerRunner', () => {
             });
         });
     });
+
+    describe('instrumentation', () => {
+        const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+        let results: unknown[];
+        let instrumentation: { wrap: jest.Mock; missed: jest.Mock; lockLost: jest.Mock };
+
+        beforeEach(() => {
+            jest.setSystemTime(new Date(2026, 0, 1, 12, 0, 30));
+            results = [];
+            instrumentation = {
+                wrap: jest.fn(async (_job, _scheduledAt, next) => {
+                    results.push(await next());
+                }),
+                missed: jest.fn(),
+                lockLost: jest.fn()
+            };
+            SchedulerRunner.registerInstrumentation(instrumentation);
+        });
+
+        afterEach(() => {
+            SchedulerRunner.registerInstrumentation(undefined);
+        });
+
+        const cronJob = (execute: jest.Mock, exclusive: any = false) =>
+            JobDefinition.fromMetadata({ type: JobType.Cron, name: 'cron', value: CronExpression.EveryMinute, disabled: false, exclusive } as any, execute);
+
+        it('should run each occurrence through the instrumentation with its scheduled time', async () => {
+            const execute = jest.fn().mockResolvedValue(undefined);
+            const job = cronJob(execute);
+
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(30_000);
+            runner.stop(job);
+
+            expect(instrumentation.wrap).toHaveBeenCalledWith(job, new Date(2026, 0, 1, 12, 1), expect.any(Function));
+            expect(execute).toHaveBeenCalledTimes(1);
+            expect(results).toEqual([{ outcome: 'executed' }]);
+        });
+
+        it('should report the failed occurrences with their error, and still log it', async () => {
+            const error = new Error('failed');
+            const job = cronJob(jest.fn().mockRejectedValue(error));
+
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(30_000);
+            runner.stop(job);
+
+            expect(results).toEqual([{ outcome: 'failed', error }]);
+            expect(logger.error).toHaveBeenCalledWith('Error executing job cron', error);
+        });
+
+        it('should report the occurrences skipped because another instance holds the lock', async () => {
+            const store = new InMemoryLockStore();
+            const other = new SchedulerRunner(logger as any);
+            runner.useLockStore(store);
+            other.useLockStore(store);
+            const first = cronJob(jest.fn().mockResolvedValue(undefined), true);
+            const second = cronJob(jest.fn().mockResolvedValue(undefined), true);
+
+            runner.start(first);
+            other.start(second);
+            await jest.advanceTimersByTimeAsync(30_000);
+            runner.stop(first);
+            other.stop(second);
+
+            expect(results).toEqual(expect.arrayContaining([{ outcome: 'executed' }, { outcome: 'skipped', skipReason: 'locked', error: undefined }]));
+        });
+
+        it('should report the occurrences skipped because the lock store failed', async () => {
+            const error = new Error('Redis is down');
+            runner.useLockStore({ acquire: jest.fn().mockRejectedValue(error) });
+            const job = cronJob(jest.fn(), true);
+
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(30_000);
+            runner.stop(job);
+
+            expect(results).toEqual([{ outcome: 'skipped', skipReason: 'lock_error', error }]);
+        });
+
+        it('should report the jobs that lose their lock while they run', async () => {
+            const lock: Lock = { key: 'schedule:slow', token: 't', extend: jest.fn().mockResolvedValue(false), release: jest.fn().mockResolvedValue(true) };
+            runner.useLockStore({ acquire: jest.fn().mockResolvedValue(lock) });
+            const job = new IntervalJobDefinition(
+                'slow',
+                1_000,
+                jest.fn().mockImplementation(() => wait(700))
+            ).setExclusive({ mode: 'no-overlap', ttl: 1_000 });
+
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(1_000 + 700);
+            runner.stop(job);
+
+            expect(instrumentation.lockLost).toHaveBeenCalledWith(job);
+            expect(results).toEqual([{ outcome: 'executed' }]);
+        });
+
+        it('should report the missed executions when a job is rescheduled', () => {
+            const job = createJob();
+            const since = new Date(Date.now() - 1000);
+            job.getNextExecutionTime.mockReturnValue(since);
+            job.getNextExecutionTimeAfter.mockReturnValue(new Date(Date.now() + 1000));
+
+            runner.start(job);
+            runner.stop(job);
+
+            expect(instrumentation.missed).toHaveBeenCalledWith(job, since);
+        });
+
+        it('should log the errors of the instrumentation and keep scheduling the job', async () => {
+            const error = new Error('instrumentation');
+            instrumentation.wrap.mockRejectedValue(error);
+            const execute = jest.fn().mockResolvedValue(undefined);
+            const job = cronJob(execute);
+
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(30_000);
+
+            expect(logger.error).toHaveBeenCalledWith('Error in the instrumentation of job cron', error);
+            expect(runner.isRunning(job)).toBe(true);
+            runner.stop(job);
+        });
+    });
 });

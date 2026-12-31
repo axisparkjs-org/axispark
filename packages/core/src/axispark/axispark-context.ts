@@ -2,7 +2,7 @@ import { ConsoleTransport, Logger, LogLevel, SimpleFormatter, LogTransport } fro
 import { PluginRegistry } from '../plugin';
 import { Container, Injector, ScopedContainerManager } from '@axisparkjs/di';
 import { AxiSparkConfig, AXISPARK_CONFIG } from './axispark-config';
-import { Scanner, FileSystemScanner, NullScanner } from '../scanner';
+import { Scanner, ScannerFactory } from '../scanner';
 import { HealthEngine } from '../health';
 import { AxiSparkPrivateConfig } from './axispark-private-config';
 import { AXISPARK_ENV_SETTINGS, DeepReadonly, SettingsLoader } from '../settings';
@@ -30,7 +30,7 @@ export class AxiSparkContext<TSettings extends object = object> {
             ...config
         };
         this.privateConfig = {
-            scanner: 'file-system',
+            scanner: 'auto',
             wait: true,
             ...privateConfig
         };
@@ -39,10 +39,7 @@ export class AxiSparkContext<TSettings extends object = object> {
         this.plugins = new PluginRegistry({ parallel: this.config.pluginLifecycle !== 'sequential' });
         this.container = new Container();
 
-        this.scanner =
-            this.privateConfig.scanner === 'null'
-                ? new NullScanner()
-                : new FileSystemScanner(this.config.basePath, undefined, this.config.scanner, this.logger);
+        this.scanner = ScannerFactory.create(this.config, this.privateConfig, this.logger);
 
         this.container.bind({
             token: AXISPARK_CONFIG,

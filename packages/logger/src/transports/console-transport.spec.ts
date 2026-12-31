@@ -2,12 +2,16 @@ import { LogLevel } from '../log-level';
 import { LogEntry } from '../log-entry';
 import { LogFormatter } from '../log-formatter';
 
-const streams: { write: jest.Mock; flush: jest.Mock; flushSync: jest.Mock; options: unknown }[] = [];
+const streams: { write: jest.Mock; flush: jest.Mock; flushSync: jest.Mock; on: jest.Mock; emit: (event: string, value?: unknown) => void; options: unknown }[] =
+    [];
 
 jest.mock('sonic-boom', () => ({
     SonicBoom: jest.fn().mockImplementation((options: unknown) => {
+        const listeners: Record<string, (value?: unknown) => void> = {};
         const stream = {
             options,
+            on: jest.fn((event: string, listener: () => void) => (listeners[event] = listener)),
+            emit: (event: string, value?: unknown) => listeners[event](value),
             write: jest.fn(),
             flush: jest.fn((callback?: () => void) => callback?.()),
             flushSync: jest.fn()
@@ -93,6 +97,40 @@ describe('ConsoleTransport', () => {
         await transport.flush();
 
         expect(streams[0].flush).toHaveBeenCalledWith(expect.any(Function));
+    });
+
+    it('should flush the entries added during a write when that write ends', async () => {
+        const line = Buffer.byteLength('formatted message\n');
+        const transport = new ConsoleTransport({ minLevel: LogLevel.Info, formatter });
+        await transport.write(entry(LogLevel.Info));
+        await transport.write(entry(LogLevel.Info));
+        await new Promise((resolve) => setImmediate(resolve));
+        streams[0].flush.mockClear();
+
+        streams[0].emit('write', line);
+        streams[0].emit('drain');
+        expect(streams[0].flush).toHaveBeenCalledTimes(1);
+
+        streams[0].emit('write', line);
+        streams[0].emit('drain');
+        expect(streams[0].flush).toHaveBeenCalledTimes(1);
+    });
+
+    it('should wait in flush for the entries added during a write', async () => {
+        const line = Buffer.byteLength('formatted message\n');
+        const transport = new ConsoleTransport({ minLevel: LogLevel.Info, formatter });
+        await transport.write(entry(LogLevel.Info));
+        await transport.write(entry(LogLevel.Info));
+        await new Promise((resolve) => setImmediate(resolve));
+        streams[0].flush.mockClear();
+        streams[0].flush.mockImplementation((callback?: () => void) => {
+            streams[0].emit('write', line);
+            callback?.();
+        });
+
+        await transport.flush();
+
+        expect(streams[0].flush).toHaveBeenCalledTimes(2);
     });
 
     it('should write each entry with console.log when buffered is false', async () => {

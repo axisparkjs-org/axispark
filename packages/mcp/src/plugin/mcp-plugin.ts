@@ -1,7 +1,7 @@
 import { AxiSparkContext, Plugin, PluginNotConfiguredError } from '@axisparkjs/core';
 import { Injectable, Injector } from '@axisparkjs/di';
 import { ExecutionTransport, ParameterGenerator, ResultProcessor, TimeoutGenerator, TimeoutProcessor } from '@axisparkjs/engine';
-import { HTTP_ADAPTER, HTTP_OPTIONS, HttpAdapter, HttpPlugin, HttpPluginOptions } from '@axisparkjs/http';
+import { HTTP_ADAPTER, HTTP_OPTIONS, HttpAdapter, HttpPlugin, HttpPluginOptions, HttpServerMount } from '@axisparkjs/http';
 import { Logger } from '@axisparkjs/logger';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -9,7 +9,7 @@ import { McpDefinitionGenerator, McpDefinitions } from '../definitions';
 import { MCP_DEFINITIONS, MCP_LOGGER, MCP_OPTIONS, MCP_SERVER, MCP_TRANSPORT } from '../di/tokens';
 import { McpArgsResolver, McpContextResolver, McpParamResolver, McpResultResolver, McpSessionResolver, McpTimeoutResolver } from '../implementations';
 import { McpServerBuilder, McpServerInfo } from '../server';
-import { McpHttpTransport, McpStdioTransport, McpTransport, normalizeMcpPath } from '../transports';
+import { McpHttpTransport, McpStdioTransport, McpTransport } from '../transports';
 import { McpParameter } from '../types';
 import { McpPluginOptions } from './mcp-plugin-options';
 
@@ -134,7 +134,7 @@ export class McpPlugin extends Plugin {
             const { httpOptions, httpAdapter } = await this.resolveHttpPlugin();
             const transport = new McpHttpTransport(() => builder.build('http'), {
                 ...common,
-                path: normalizeMcpPath(`${httpOptions.basePath ?? ''}/${path}`),
+                path: HttpServerMount.normalizePath(`${httpOptions.basePath ?? ''}/${path}`),
                 server: httpAdapter.getHttpServer()
             });
             this.endpoint = `at ${transport.endpoint} on the HTTP plugin port ${httpOptions.port}`;

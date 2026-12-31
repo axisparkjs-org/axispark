@@ -1,11 +1,10 @@
 import { Inject, Injectable } from '@axisparkjs/di';
 import { HttpServer } from '@axisparkjs/common';
-import { WebSocketAdapter, WebSocketEventDefinition, WEBSOCKET_OPTIONS } from '@axisparkjs/websocket';
+import { compileTrustProxy, TrustProxyFunction, WebSocketAdapter, WebSocketEventDefinition, WEBSOCKET_OPTIONS } from '@axisparkjs/websocket';
 import { SocketIOWebSocketConnection } from '../types/socketio-websocket-connection';
 import { SocketIOWebSocketMessage } from '../types/socketio-websocket-message';
 import { SocketIOWebSocketPluginOptions } from '../plugin/socketio-websocket-plugin-options';
 import { Server, Socket } from 'socket.io';
-import { compileTrustProxy, TrustProxyFunction } from './trust-proxy';
 
 /**
  * A Socket.IO adapter for integrating Socket.IO with the HTTP Plugin.

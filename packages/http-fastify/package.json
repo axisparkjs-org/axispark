@@ -1,6 +1,6 @@
 {
     "name": "@axisparkjs/http-fastify",
-    "version": "1.6.1",
+    "version": "1.7.0",
     "description": "AxiSpark.js - The Ultimate Node.js Framework - @axisparkjs/http-fastify",
     "author": "Pablo Gálvez Ortuño",
     "license": "Apache-2.0",
@@ -40,25 +40,25 @@
         "build": "tsc -b tsconfig.build.json",
         "prettier": "prettier --config ../../.prettierrc.json --ignore-path ../../.prettierignore '**/*.{ts,js,mjs,json,md,html,css,scss}' --check",
         "lint": "eslint --config ../../eslint.config.mjs .",
-        "test:unit": "export NODE_ENV=test && jest --config jest.config.ts",
+        "test:unit": "export NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules && jest --config jest.config.ts",
         "sonar": "sonar-scanner -Dsonar.projectKey=axisparkjs-http-fastify"
     },
     "engines": {
         "node": ">= 24"
     },
     "dependencies": {
-        "@axisparkjs/common": "1.6.1",
-        "@axisparkjs/core": "1.6.1",
-        "@axisparkjs/di": "1.6.1",
-        "@axisparkjs/http": "1.6.1",
-        "@axisparkjs/logger": "1.6.1",
-        "@fastify/compress": "^9.3.1",
-        "@fastify/cookie": "^11.1.5",
+        "@axisparkjs/common": "1.7.0",
+        "@axisparkjs/core": "1.7.0",
+        "@axisparkjs/di": "1.7.0",
+        "@axisparkjs/http": "1.7.0",
+        "@axisparkjs/logger": "1.7.0",
+        "@fastify/compress": "^9.4.2",
+        "@fastify/cookie": "^11.1.6",
         "@fastify/cors": "^11.4.3",
         "@fastify/formbody": "^9.0.2",
-        "@fastify/multipart": "^10.1.9",
-        "@fastify/session": "^11.2.1",
-        "@fastify/static": "^10.1.11",
-        "fastify": "^5.12.8"
+        "@fastify/multipart": "^10.1.10",
+        "@fastify/session": "^11.2.2",
+        "@fastify/static": "^11.0.0",
+        "fastify": "^5.12.10"
     }
 }

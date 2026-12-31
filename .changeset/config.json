@@ -10,6 +10,8 @@
         "@axisparkjs/ddd",
         "@axisparkjs/di",
         "@axisparkjs/engine",
+        "@axisparkjs/graphql",
+        "@axisparkjs/grpc",
         "@axisparkjs/http",
         "@axisparkjs/http-express",
         "@axisparkjs/http-fastify",
@@ -22,9 +24,11 @@
         "@axisparkjs/schedule",
         "@axisparkjs/security",
         "@axisparkjs/store",
+        "@axisparkjs/telemetry",
         "@axisparkjs/test",
         "@axisparkjs/websocket",
-        "@axisparkjs/websocket-socketio"
+        "@axisparkjs/websocket-socketio",
+        "@axisparkjs/websocket-ws"
     ]],
     "linked": [],
     "access": "public",

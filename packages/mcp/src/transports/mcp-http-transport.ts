@@ -1,11 +1,11 @@
 import { HttpServer } from '@axisparkjs/common';
+import { HttpServerMount } from '@axisparkjs/http';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { hostHeaderValidation, originValidation, toNodeHandler } from '@modelcontextprotocol/node';
 import { createServer, IncomingMessage, Server as NodeHttpServer, ServerResponse } from 'node:http';
 import { McpServerProvider, McpTransport } from './mcp-transport';
 
 type McpHttpHandler = ReturnType<typeof createMcpHandler>;
-type RequestListener = (req: IncomingMessage, res: ServerResponse) => void;
 type HeaderValidator = (req: IncomingMessage, res: ServerResponse) => boolean;
 
 /**
@@ -30,10 +30,10 @@ export interface McpHttpTransportOptions {
  * Normalizes a path: it adds a leading slash and removes the trailing slashes.
  * @param path The path to normalize.
  * @returns The normalized path.
+ * @deprecated Use `HttpServerMount.normalizePath()` from `@axisparkjs/http`.
  */
 export function normalizeMcpPath(path: string): string {
-    const normalized = `/${path}`.replace(/\/{2,}/g, '/').replace(/\/+$/, '');
-    return normalized === '' ? '/' : normalized;
+    return HttpServerMount.normalizePath(path);
 }
 
 /**
@@ -45,14 +45,13 @@ export class McpHttpTransport implements McpTransport {
     private handler?: McpHttpHandler;
     private nodeHandler?: ReturnType<typeof toNodeHandler>;
     private ownServer?: NodeHttpServer;
-    private originalListeners?: RequestListener[];
-    private mountedListener?: RequestListener;
+    private mount?: HttpServerMount;
 
     constructor(
         private readonly provider: McpServerProvider,
         private readonly options: McpHttpTransportOptions
     ) {
-        this.path = normalizeMcpPath(options.path);
+        this.path = HttpServerMount.normalizePath(options.path);
         if (options.allowedHosts) this.validators.push(hostHeaderValidation(options.allowedHosts));
         if (options.allowedOrigins) this.validators.push(originValidation(options.allowedOrigins));
     }
@@ -69,7 +68,8 @@ export class McpHttpTransport implements McpTransport {
         this.nodeHandler = toNodeHandler(this.handler, { onerror: this.options.onError });
 
         if (this.options.server) {
-            this.mount(this.options.server as unknown as NodeHttpServer);
+            this.mount = new HttpServerMount(this.options.server, this.path);
+            this.mount.mountRequest((req, res) => this.serve(req, res));
             return;
         }
 
@@ -90,9 +90,8 @@ export class McpHttpTransport implements McpTransport {
         this.handler = undefined;
         this.nodeHandler = undefined;
 
-        if (this.mountedListener && this.originalListeners) {
-            this.unmount(this.options.server as unknown as NodeHttpServer, this.mountedListener, this.originalListeners);
-        }
+        this.mount?.unmount();
+        this.mount = undefined;
         if (this.ownServer) {
             const server = this.ownServer;
             this.ownServer = undefined;
@@ -102,44 +101,29 @@ export class McpHttpTransport implements McpTransport {
     }
 
     /**
-     * Mounts the endpoint on an existing server. The `request` listeners of the server are replaced by one that serves the MCP path and passes every other request to the original listeners.
-     */
-    private mount(server: NodeHttpServer): void {
-        const originalListeners = server.listeners('request') as RequestListener[];
-        const mountedListener: RequestListener = (req, res) => {
-            if (this.handle(req, res)) return;
-            for (const listener of originalListeners) listener.call(server, req, res);
-        };
-        server.removeAllListeners('request');
-        server.on('request', mountedListener);
-        this.originalListeners = originalListeners;
-        this.mountedListener = mountedListener;
-    }
-
-    private unmount(server: NodeHttpServer, mountedListener: RequestListener, originalListeners: RequestListener[]): void {
-        server.removeListener('request', mountedListener);
-        for (const listener of originalListeners) server.on('request', listener);
-        this.mountedListener = undefined;
-        this.originalListeners = undefined;
-    }
-
-    /**
      * Serves a request when its path is the MCP endpoint.
      * @returns True when the request was handled by the transport.
      */
     private handle(req: IncomingMessage, res: ServerResponse): boolean {
-        const path = normalizeMcpPath((req.url ?? '/').split('?')[0]);
+        const path = HttpServerMount.normalizePath((req.url ?? '/').split('?')[0]);
         if (path !== this.path) return false;
 
+        this.serve(req, res);
+        return true;
+    }
+
+    /**
+     * Serves a request to the MCP endpoint.
+     */
+    private serve(req: IncomingMessage, res: ServerResponse): void {
         if (!this.nodeHandler) {
             res.writeHead(503, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'MCP transport is not running' }));
-            return true;
+            return;
         }
         for (const validate of this.validators) {
-            if (!validate(req, res)) return true;
+            if (!validate(req, res)) return;
         }
 
         void this.nodeHandler(req, res);
-        return true;
     }
 }

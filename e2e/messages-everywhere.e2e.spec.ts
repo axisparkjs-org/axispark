@@ -1,9 +1,9 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { WebSocketPlugin } from '@axisparkjs/websocket';
 import { app as appSocketio } from '@axisparkjs/samples/messages-everywhere/src/app-socketio';
 import { SocketIOWebSocketAdapter } from '@axisparkjs/websocket-socketio';
 import { io, Socket } from 'socket.io-client';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe.each([{ name: 'Socket.IO', app: appSocketio }])('Messages Everywhere App ($name)', ({ app, name }) => {
     let axiSparkCore: AxiSparkCore;
@@ -11,7 +11,7 @@ describe.each([{ name: 'Socket.IO', app: appSocketio }])('Messages Everywhere Ap
     let socketV2: Socket;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({
+        axiSparkCore = E2eTestFactory.create({
             app
         });
         await axiSparkCore.init();
@@ -19,7 +19,7 @@ describe.each([{ name: 'Socket.IO', app: appSocketio }])('Messages Everywhere Ap
     });
 
     beforeEach(async () => {
-        socket = io(`http://localhost:3000`, {
+        socket = io(E2eTestFactory.url, {
             path: '/websocket'
         });
     });
@@ -38,7 +38,7 @@ describe.each([{ name: 'Socket.IO', app: appSocketio }])('Messages Everywhere Ap
                     adapter: name === 'Socket.IO' ? SocketIOWebSocketAdapter : undefined,
                     plugin: WebSocketPlugin,
                     useHttpPluginServer: false,
-                    port: 3000
+                    port: E2eTestFactory.port
                 })
             }
         ]);
@@ -125,7 +125,7 @@ describe.each([{ name: 'Socket.IO', app: appSocketio }])('Messages Everywhere Ap
     });
 
     it('should use v2 websocket namespace', async () => {
-        socketV2 = io(`http://localhost:3000/chat-v2`, {
+        socketV2 = io(`${E2eTestFactory.url}/chat-v2`, {
             path: '/websocket'
         });
 
@@ -164,7 +164,7 @@ describe.each([{ name: 'Socket.IO', app: appSocketio }])('Messages Everywhere Ap
             });
 
         beforeEach(() => {
-            socketTimeouts = io(`http://localhost:3000/timeouts`, {
+            socketTimeouts = io(`${E2eTestFactory.url}/timeouts`, {
                 path: '/websocket'
             });
         });

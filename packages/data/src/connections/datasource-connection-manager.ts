@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@axisparkjs/di';
 import { DATA_LOGGER, DATA_OPTIONS } from '../di';
-import { DataPluginOptions } from '../plugin';
+import type { DataPluginOptions } from '../plugin/data-plugin-options';
 import { Logger } from '@axisparkjs/logger';
 import { DataSource } from 'typeorm';
 

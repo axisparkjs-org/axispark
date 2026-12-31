@@ -3,6 +3,7 @@ import { AxiSparkCore } from '@axisparkjs/core';
 import { Logger } from '@axisparkjs/logger';
 import { createApp } from '@axisparkjs/samples/shared-stores/src/app';
 import { createClient, RedisClientType } from 'redis';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe('Shared Stores App', () => {
     let instances: AxiSparkCore[];
@@ -27,7 +28,9 @@ describe('Shared Stores App', () => {
         await redis.connect();
         await redis.flushDb();
 
-        instances = [3000, 3001].map((port) => AxiSparkTestFactory.create({ app: createApp(port), providers: [{ token: Logger, useValue: mockLogger }] }));
+        instances = [0, 1].map((index) =>
+            AxiSparkTestFactory.create({ app: createApp(E2eTestFactory.portAt(index)), providers: [{ token: Logger, useValue: mockLogger }] })
+        );
         for (const instance of instances) await instance.init();
         for (const instance of instances) await instance.run();
         // Wait until both Redis clients are connected.
@@ -35,11 +38,11 @@ describe('Shared Stores App', () => {
     });
 
     it('should share the rate limit of a client between the instances', async () => {
-        expect((await fetch('http://localhost:3000/api/quotes/random')).status).toBe(200);
-        expect((await fetch('http://localhost:3001/api/quotes/random')).status).toBe(200);
-        expect((await fetch('http://localhost:3000/api/quotes/random')).status).toBe(200);
+        expect((await fetch(`${E2eTestFactory.url}/api/quotes/random`)).status).toBe(200);
+        expect((await fetch(`${E2eTestFactory.urlAt(1)}/api/quotes/random`)).status).toBe(200);
+        expect((await fetch(`${E2eTestFactory.url}/api/quotes/random`)).status).toBe(200);
 
-        const rejected = await fetch('http://localhost:3001/api/quotes/random');
+        const rejected = await fetch(`${E2eTestFactory.urlAt(1)}/api/quotes/random`);
         expect(rejected.status).toBe(429);
         expect(rejected.headers.get('retry-after')).toBeTruthy();
     });

@@ -1,4 +1,4 @@
-import { AxiSparkTestFactory } from '@axisparkjs/test';
+import SwaggerParser from '@apidevtools/swagger-parser';
 import { AxiSparkCore } from '@axisparkjs/core';
 import { HttpPlugin } from '@axisparkjs/http';
 import { OpenApiPlugin } from '@axisparkjs/openapi';
@@ -6,6 +6,7 @@ import { app as appExpress } from '@axisparkjs/samples/openapi-documents-this-pr
 import { app as appFasitfy } from '@axisparkjs/samples/openapi-documents-this-project/src/app-fastify';
 import { ExpressHttpAdapter } from '@axisparkjs/http-express';
 import { FastifyHttpAdapter } from '@axisparkjs/http-fastify';
+import { E2eTestFactory } from './support/e2e-test-factory';
 
 describe.each([
     { name: 'Express', app: appExpress },
@@ -14,7 +15,7 @@ describe.each([
     let axiSparkCore: AxiSparkCore;
 
     beforeAll(async () => {
-        axiSparkCore = AxiSparkTestFactory.create({
+        axiSparkCore = E2eTestFactory.create({
             app
         });
         await axiSparkCore.init();
@@ -71,14 +72,14 @@ describe.each([
                     basePath: '/api',
                     adapter: name === 'Express' ? ExpressHttpAdapter : FastifyHttpAdapter,
                     plugin: HttpPlugin,
-                    port: 3000
+                    port: E2eTestFactory.port
                 })
             }
         ]);
     });
 
     it('should handle GET requests to /api/openapi.json', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.json', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -94,8 +95,93 @@ describe.each([
         );
     });
 
+    it('should serve the documentation page', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/docs`);
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get('content-type')).toContain('text/html');
+        const html = await response.text();
+        expect(html).toContain('<title>OpenApi Documents This Project</title>');
+        expect(html).toContain('"url":"/api/openapi.json"');
+    });
+
+    it('should document the enums as reusable schemas', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
+        const json = await response.json();
+
+        expect(json.components.schemas.Todo.properties.priority).toEqual({
+            $ref: '#/components/schemas/TodoPriority',
+            description: 'The priority of the task'
+        });
+        expect(json.components.schemas.TodoPriority).toEqual({ type: 'string', enum: ['low', 'high'] });
+        expect(json.paths['/api/todos'].post.requestBody.required).toBe(true);
+    });
+
+    it('should document the operations with the operation decorators', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
+        const json = await response.json();
+
+        expect(json.paths['/api/todos'].get).toEqual(
+            expect.objectContaining({ summary: 'List the todos', description: 'Returns every todo, in creation order.', tags: ['todos'] })
+        );
+        expect(json.paths['/api/todos/{index}'].get.parameters).toContainEqual(
+            expect.objectContaining({
+                name: 'index',
+                in: 'path',
+                required: true,
+                description: 'The position of the todo',
+                schema: { type: 'integer', minimum: 0 }
+            })
+        );
+        expect(json.paths['/api/todos/internal']).toBeUndefined();
+    });
+
+    it('should document the responses and request bodies implied by the framework metadata', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
+        const json = await response.json();
+
+        expect(json.paths['/api/files'].post.responses).toEqual({
+            202: { description: 'Accepted' },
+            408: { description: 'Request Timeout' }
+        });
+        expect(json.paths['/api/files'].post.requestBody).toEqual({
+            required: true,
+            content: {
+                'multipart/form-data': {
+                    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } }
+                }
+            }
+        });
+    });
+
+    it('should document the security schemes and the requirements of the secured routes', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
+        const json = await response.json();
+
+        expect(json.security).toBeUndefined();
+        expect(json.components.securitySchemes).toEqual({
+            bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+            apiKey: { type: 'apiKey', in: 'header', name: 'X-API-Key' }
+        });
+        expect(json.paths['/api/reports'].get.security).toEqual([{ bearer: [] }]);
+        expect(json.paths['/api/reports'].get.responses).toEqual(
+            expect.objectContaining({ 401: { description: 'Unauthorized' }, 403: { description: 'Forbidden' } })
+        );
+        expect(json.paths['/api/reports/export'].get.security).toEqual([{ apiKey: [] }]);
+        expect(json.paths['/api/todos'].get.security).toBeUndefined();
+    });
+
+    it('should serve a valid OpenAPI 3.1 document', async () => {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`);
+        const json = await response.json();
+
+        await expect(SwaggerParser.validate(json)).resolves.toBeDefined();
+        expect(json.security).toBeUndefined();
+        expect(json.components.schemas.Todo.properties.Task).toEqual(expect.not.objectContaining({ required: expect.anything() }));
+    });
+
     it('should handle GET requests to /api/openapi.json and have all the routes defined', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.json', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -111,7 +197,7 @@ describe.each([
     });
 
     it('should handle GET requests to /api/openapi.json and have defined all schemas', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.json', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.json`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -129,7 +215,7 @@ describe.each([
     });
 
     it('should handle GET requests to /api/openapi.yaml', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.yaml', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.yaml`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -140,7 +226,7 @@ describe.each([
     });
 
     it('should handle GET requests to /api/openapi.yaml and have all the routes defined', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.yaml', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.yaml`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
@@ -150,7 +236,7 @@ describe.each([
     });
 
     it('should handle GET requests to /api/openapi.yaml and have defined all schemas', async () => {
-        const response = await fetch('http://localhost:3000/api/openapi.yaml', {
+        const response = await fetch(`${E2eTestFactory.url}/api/openapi.yaml`, {
             method: 'GET'
         });
         expect(response.status).toBe(200);
