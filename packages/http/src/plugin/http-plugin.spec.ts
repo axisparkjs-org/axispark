@@ -554,7 +554,9 @@ describe('HttpPlugin', () => {
 
             expect(VersionProcessor.registerVersion).toHaveBeenCalledWith(VersionType.Uri, expect.anything());
 
-            expect(VersionProcessor.registerVersion).toHaveBeenCalledTimes(3);
+            expect(VersionProcessor.registerVersion).toHaveBeenCalledWith(VersionType.Custom, expect.anything());
+
+            expect(VersionProcessor.registerVersion).toHaveBeenCalledTimes(4);
         });
 
         it('should not register version resolvers when version is disabled', async () => {
