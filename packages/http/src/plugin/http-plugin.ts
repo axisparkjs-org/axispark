@@ -22,7 +22,6 @@ import {
 } from '@axisparkjs/engine';
 import {
     LogHttpRequestInterceptor,
-    LogHttpResponseInterceptor,
     LogHttpErrorFilter,
     LogErrorFilter,
     HealthController,
@@ -119,7 +118,6 @@ export class HttpPlugin extends Plugin {
         const items: [boolean, ClassType][] = [
             [this.options.healthChecks ?? false, HealthController],
             [this.options.logHttpRequests ?? false, LogHttpRequestInterceptor],
-            [this.options.logHttpResponses ?? false, LogHttpResponseInterceptor],
             [this.options.logHttpErrors ?? false, LogHttpErrorFilter],
             [this.options.logErrors ?? false, LogErrorFilter],
             [this.options.rateLimit ?? false, RateLimitGuard],

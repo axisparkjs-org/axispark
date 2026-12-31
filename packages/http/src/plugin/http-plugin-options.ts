@@ -253,7 +253,7 @@ export interface HttpPluginOptions extends PluginOptions {
      */
     logHttpRequests?: boolean;
     /**
-     * Whether to log HTTP responses.
+     * Whether to log the status code and the path of the HTTP responses, once they are sent.
      */
     logHttpResponses?: boolean;
     /**

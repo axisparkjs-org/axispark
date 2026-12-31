@@ -8,7 +8,7 @@ import { HTTP_ADAPTER, HTTP_LOGGER, HTTP_OPTIONS } from '../di/tokens';
 import { HttpPluginOptions } from './http-plugin-options';
 import { FileUploadGuard, HealthController, HostGuard, RateLimitGuard, VersionGuard } from '../implementations';
 import { LogErrorFilter, LogHttpErrorFilter } from '../implementations/filters';
-import { LogHttpRequestInterceptor, LogHttpResponseInterceptor } from '../implementations';
+import { LogHttpRequestInterceptor } from '../implementations';
 import { HttpCacheResolver, HttpRateLimitResolver, HttpResultResolver, HttpTimeoutResolver } from '../implementations';
 import {
     CacheGenerator,
@@ -354,7 +354,6 @@ describe('HttpPlugin', () => {
         it.each([
             ['healthChecks', HealthController],
             ['logHttpRequests', LogHttpRequestInterceptor],
-            ['logHttpResponses', LogHttpResponseInterceptor],
             ['logHttpErrors', LogHttpErrorFilter],
             ['logErrors', LogErrorFilter],
             ['rateLimit', RateLimitGuard],
