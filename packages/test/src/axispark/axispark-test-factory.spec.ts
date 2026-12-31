@@ -1,6 +1,6 @@
 import { AXISPARK_ENV_SETTINGS, AxiSparkFactory, Plugin } from '@axisparkjs/core';
 import { AxiSparkTestFactory } from './axispark-test-factory';
-import { Injectable, InjectableScopes, InjectionToken } from '@axisparkjs/di';
+import { Inject, Injectable, InjectableScopes, InjectableToken, InjectionToken } from '@axisparkjs/di';
 import { AxiSparkCore } from '@axisparkjs/core';
 
 describe('AxiSparkTestFactory', () => {
@@ -16,6 +16,27 @@ describe('AxiSparkTestFactory', () => {
 
         const axisparkCore = AxiSparkTestFactory.create({ providers: [{ token, useClass: MockProvider, scope: InjectableScopes.Singleton }] });
         expect(axisparkCore).toBeInstanceOf(AxiSparkCore);
+    });
+
+    it('should replace a provider by its token', async () => {
+        const token = new InjectionToken('MailerToken');
+
+        @InjectableToken(token)
+        @Injectable()
+        class Mailer {}
+
+        @Injectable()
+        class Newsletter {
+            constructor(@Inject(token) readonly mailer: unknown) {}
+        }
+
+        const mock = { send: jest.fn() };
+        const app = AxiSparkTestFactory.create({ providers: [{ token, useValue: mock }] });
+        await app.init();
+
+        expect((await app.get(Newsletter)).mailer).toBe(mock);
+        expect(await app.get(Mailer)).toBeInstanceOf(Mailer);
+        await app.destroy();
     });
 
     it('should accept override from a created AxisparkCore instance', () => {
