@@ -46,6 +46,13 @@ export abstract class JobDefinition implements Executable {
     }
 
     /**
+     * Tells the job that it is started, so the delay of a timeout job is counted from now. The scheduler calls it before scheduling the job.
+     */
+    public markStarted(): void {
+        this.trigger.markStarted();
+    }
+
+    /**
      * Gets the last execution time of the job.
      * @returns The last execution time, or undefined if the job has not been executed yet.
      */

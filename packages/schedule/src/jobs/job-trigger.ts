@@ -12,6 +12,13 @@ export abstract class JobTrigger {
     }
 
     /**
+     * Tells the trigger that its job is started. The triggers whose time depends on the start of the job, such as the timeout one, use it.
+     */
+    markStarted(): void {
+        /* The time of most triggers does not depend on the start of the job. */
+    }
+
+    /**
      * Gets the next execution time for the job.
      * @param lastExecutionTime The time of the last execution.
      * @returns The next execution time, or undefined if the job has no more executions.
@@ -131,16 +138,24 @@ export class DateJobTrigger extends JobTrigger {
 }
 
 /**
- * A class representing a timeout-based job trigger.
+ * A class representing a timeout-based job trigger. The delay starts when the job is started, and the job runs once.
  */
 export class TimeoutJobTrigger extends JobTrigger {
+    private startedAt = this.createdAt;
+
     constructor(public readonly timeout: number) {
         if (timeout <= 0) throw new JobError(`Timeout must be greater than 0, got: ${timeout}`);
         super();
     }
 
-    getNextExecutionTime(): Date | undefined {
-        return new Date(this.createdAt.getTime() + this.timeout);
+    override markStarted(): void {
+        this.startedAt = new Date();
+    }
+
+    getNextExecutionTime(lastExecutionTime?: Date): Date | undefined {
+        // An execution before the creation belongs to a previous trigger, replaced with `updateTimeout()`.
+        if (lastExecutionTime && lastExecutionTime > this.createdAt) return undefined;
+        return new Date(this.startedAt.getTime() + this.timeout);
     }
 
     /** The job runs once per process, so every instance shares the same lock during its time to live. */

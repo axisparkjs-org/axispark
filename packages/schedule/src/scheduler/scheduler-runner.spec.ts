@@ -23,6 +23,7 @@ describe('SchedulerRunner', () => {
     const createJob = (name = 'job'): jest.Mocked<JobDefinition> =>
         ({
             name,
+            markStarted: jest.fn(),
             getNextExecutionTime: jest.fn(),
             getNextExecutionTimeAfter: jest.fn(),
             execute: jest.fn()
@@ -64,7 +65,7 @@ describe('SchedulerRunner', () => {
             runner.start(job);
 
             expect(runner.isRunning(job)).toBe(false);
-            expect(logger.warn).not.toHaveBeenCalled();
+            expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Job job will not run because it has no more executions'));
         });
 
         it('should skip the missed executions of recurring jobs scheduled in the past', () => {
@@ -77,6 +78,65 @@ describe('SchedulerRunner', () => {
             expect(job.getNextExecutionTimeAfter).toHaveBeenCalledWith(new Date());
             expect(runner.isRunning(job)).toBe(true);
             expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Job job skipped the executions missed since'));
+        });
+    });
+
+    describe('timeout jobs', () => {
+        it('should count the delay from the start of the job, although the startup is slower than the delay', async () => {
+            const execute = jest.fn().mockResolvedValue(undefined);
+            const job = new TimeoutJobDefinition('timeout', 30, execute);
+            jest.advanceTimersByTime(80);
+
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(29);
+            expect(execute).not.toHaveBeenCalled();
+            await jest.advanceTimersByTimeAsync(1);
+            expect(execute).toHaveBeenCalledTimes(1);
+
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(execute).toHaveBeenCalledTimes(1);
+            expect(logger.warn).not.toHaveBeenCalled();
+        });
+
+        it('should run once, and warn when it is started again after it ran', async () => {
+            const execute = jest.fn().mockResolvedValue(undefined);
+            const job = new TimeoutJobDefinition('timeout', 30, execute);
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(30);
+
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(1000);
+
+            expect(execute).toHaveBeenCalledTimes(1);
+            expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Job timeout will not run'));
+        });
+
+        it('should count the whole delay again when it is stopped before running and started again', async () => {
+            const execute = jest.fn().mockResolvedValue(undefined);
+            const job = new TimeoutJobDefinition('timeout', 30, execute);
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(20);
+            await runner.stop(job);
+            await jest.advanceTimersByTimeAsync(100);
+
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(29);
+            expect(execute).not.toHaveBeenCalled();
+            await jest.advanceTimersByTimeAsync(1);
+            expect(execute).toHaveBeenCalledTimes(1);
+        });
+
+        it('should run again after its timeout is updated', async () => {
+            const execute = jest.fn().mockResolvedValue(undefined);
+            const job = new TimeoutJobDefinition('timeout', 30, execute);
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(40);
+            job.updateTimeout(50);
+
+            runner.start(job);
+            await jest.advanceTimersByTimeAsync(50);
+
+            expect(execute).toHaveBeenCalledTimes(2);
         });
     });
 
