@@ -100,11 +100,11 @@ describe.each([
         expect(await errorOf(rejected)).toContain('role: role must be a string');
     });
 
-    it('should report that schema validation requires a class-typed parameter', async () => {
+    it('should answer a 500 when schema validation has no class-typed parameter', async () => {
         const response = await post('/untyped', validUser);
 
         expect(response.status).toBe(500);
-        expect(await errorOf(response)).toContain('requires a class-typed parameter');
+        expect(await errorOf(response)).toBe('Internal server error');
     });
 
     describe('built-in pipe-steps', () => {

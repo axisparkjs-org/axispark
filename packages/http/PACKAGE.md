@@ -9,6 +9,7 @@ The complete guide is in the [Http Plugin documentation](https://axisparkjs.com/
 - Declares controllers and routes with `@Controller()`, `@Get()`, `@Post()`, `@Put()`, `@Delete()`...
 - Resolves request data with parameter decorators such as `@Path()`, `@Query()`, `@Body()`, `@Header()` and `@Cookie()`.
 - Maps thrown HTTP errors (`NotFoundError`, `BadRequestError`...) to responses.
+- Hides the message of the unexpected errors from the clients, which receive `Internal server error`, and logs the original error. The errors created on purpose, such as `HttpError` and the validation errors, keep their message. Set `maskErrors: false` to send every message.
 - Supports versioning, host routing, timeouts, rate limiting, file uploads and health check endpoints.
 
 ## Install and register
