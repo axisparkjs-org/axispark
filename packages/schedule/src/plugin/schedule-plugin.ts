@@ -41,11 +41,16 @@ export class SchedulePlugin extends Plugin {
 
     private async initializeScheduler(): Promise<void> {
         const jobs = await this.jobGenerator.generate();
-        jobs.forEach((job) => {
-            this.logger.debug(`Registered job ${job.name} of type ${job.type} ${job.initiallyDisabled ? '(initially disabled)' : ''}`);
-        });
         this.scheduler = await this.injector.get(SchedulerService);
-        this.scheduler.registerJobs(jobs);
+        for (const job of jobs) {
+            try {
+                this.scheduler.registerJob(job);
+                this.logger.debug(`Registered job ${job.name} of type ${job.type} ${job.initiallyDisabled ? '(initially disabled)' : ''}`);
+            } catch (error) {
+                // A job with a repeated name does not prevent the others from running.
+                this.logger.error(`Job ${job.name} could not be registered`, error as Error);
+            }
+        }
     }
 
     async onStart(): Promise<void> {

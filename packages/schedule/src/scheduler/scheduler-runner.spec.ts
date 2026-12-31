@@ -64,7 +64,7 @@ describe('SchedulerRunner', () => {
             runner.start(job);
 
             expect(runner.isRunning(job)).toBe(false);
-            expect(logger.warn).not.toHaveBeenCalled();
+            expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Job job will not run because it has no more executions'));
         });
 
         it('should skip the missed executions of recurring jobs scheduled in the past', () => {
@@ -342,6 +342,32 @@ describe('SchedulerRunner', () => {
     });
 
     describe('startAll', () => {
+        it('should start the other jobs when one of them cannot be scheduled', () => {
+            const invalid = createJob('invalid');
+            const error = new Error('no next date');
+            invalid.getNextExecutionTime.mockImplementation(() => {
+                throw error;
+            });
+            const valid = createJob('valid');
+            valid.getNextExecutionTime.mockReturnValue(new Date(Date.now() + 1000));
+
+            runner.startAll([invalid, valid]);
+
+            expect(logger.error).toHaveBeenCalledWith('Job invalid could not be started', error);
+            expect(runner.isRunning(valid)).toBe(true);
+        });
+
+        it('should warn about a date job of the metadata whose date is in the past, without running it', () => {
+            const execute = jest.fn();
+            const metadata = { name: 'past', type: JobType.Date, value: new Date(Date.now() - 1000), target: class {}, propertyKey: 'run' };
+
+            runner.startAll([JobDefinition.fromMetadata(metadata as any, execute)]);
+            jest.advanceTimersByTime(5000);
+
+            expect(execute).not.toHaveBeenCalled();
+            expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Job past will not run'));
+        });
+
         it('should start every job', () => {
             const job1 = createJob('job1');
             const job2 = createJob('job2');

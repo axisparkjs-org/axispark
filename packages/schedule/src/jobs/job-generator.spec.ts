@@ -109,6 +109,21 @@ describe('JobGenerator', () => {
         expect(instance.execute).toHaveBeenCalledWith(signal);
     });
 
+    it('should log and skip an invalid job, and generate the others', async () => {
+        class Scheduler {}
+        const logger = { error: jest.fn() };
+        const error = new Error('Invalid cron expression');
+        (ClassRegistry.getWithMetadata as jest.Mock).mockReturnValue([Scheduler]);
+        (Metadata.get as jest.Mock).mockReturnValue([{ name: 'invalid' }, { name: 'valid' }]);
+        (JobDefinition.fromMetadata as jest.Mock).mockImplementationOnce(() => {
+            throw error;
+        });
+        injector.get.mockResolvedValue(logger);
+
+        expect(await jobGenerator.generate()).toEqual([expect.objectContaining({ name: 'valid' })]);
+        expect(logger.error).toHaveBeenCalledWith('Job invalid is not valid and will not run', error);
+    });
+
     it('should bind the method to the resolved instance', async () => {
         class Scheduler {}
 
