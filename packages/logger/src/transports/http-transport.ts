@@ -1,4 +1,5 @@
 import { LogEntry } from '../log-entry';
+import { LogSerializer } from '../log-serializer';
 import { LogTransport, LogTransportOptions } from '../log-transport';
 
 const DEFAULT_TIMEOUT = 5000;
@@ -59,7 +60,7 @@ export class HttpTransport extends LogTransport {
                 'Content-Type': 'application/json',
                 ...this.options.headers
             },
-            body: JSON.stringify(entry.error ? { ...entry, error: serializeError(entry.error) } : entry)
+            body: LogSerializer.serialize(entry.error ? { ...entry, error: serializeError(entry.error) } : entry)
         });
     }
 }

@@ -1,6 +1,7 @@
 import { LogEntry } from '../log-entry';
 import { LogFormatter } from '../log-formatter';
 import { LogLevel } from '../log-level';
+import { LogSerializer } from '../log-serializer';
 
 /**
  * A log formatter that outputs log entries in a pretty, human-readable format.
@@ -21,7 +22,7 @@ export class PrettyFormatter implements LogFormatter {
 
         if (entry.metadata && Object.keys(entry.metadata).length > 0) {
             output += `\n  Metadata:`;
-            output += `\n${this.indent(JSON.stringify(entry.metadata, null, 2), 4)}`;
+            output += `\n${this.indent(LogSerializer.serialize(entry.metadata, 2), 4)}`;
         }
 
         if (entry.error) {

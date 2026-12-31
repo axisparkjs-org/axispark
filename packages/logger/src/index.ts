@@ -5,5 +5,6 @@ export * from './log-enricher';
 export * from './log-entry';
 export * from './log-formatter';
 export * from './log-level';
+export * from './log-serializer';
 export * from './log-transport';
 export * from './logger';
