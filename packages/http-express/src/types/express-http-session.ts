@@ -1,11 +1,24 @@
 import { HttpSession } from '@axisparkjs/http';
 import { Session, SessionData } from 'express-session';
 
+/**
+ * The session of a Express request. The library replaces the session object of the request in `regenerate()` and `reload()`, so the wrapper
+ * always reads the current one.
+ */
 export class ExpressHttpSession<T extends object = Record<string, unknown>> implements HttpSession<T> {
-    constructor(private readonly session: Session & Partial<SessionData>) {
-        if (!(this.session as any).data) {
-            (this.session as any).data = {};
-        }
+    private current!: Session & Partial<SessionData>;
+
+    /**
+     * Creates the wrapper.
+     * @param request The request that has the session.
+     */
+    constructor(private readonly request: { session?: (Session & Partial<SessionData>) | null }) {}
+
+    /* `destroy()` removes the session of the request: the last one is used, so the wrapper can still be read. */
+    private get session(): Session & Partial<SessionData> {
+        this.current = this.request.session ?? this.current;
+        (this.current as any).data ??= {};
+        return this.current;
     }
 
     get id() {

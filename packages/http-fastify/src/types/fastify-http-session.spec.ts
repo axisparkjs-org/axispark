@@ -8,6 +8,7 @@ interface TestSession {
 
 describe('FastifyHttpSession', () => {
     let session: FastifySessionObject & Partial<{ data: TestSession }>;
+    let request: { session?: (FastifySessionObject & Partial<{ data: TestSession }>) | null };
     let httpSession: FastifyHttpSession<TestSession>;
 
     beforeEach(() => {
@@ -20,12 +21,14 @@ describe('FastifyHttpSession', () => {
                 role: 'admin'
             },
             save: jest.fn().mockResolvedValue(undefined),
+            reload: jest.fn().mockResolvedValue(undefined),
             regenerate: jest.fn().mockResolvedValue(undefined),
             destroy: jest.fn().mockResolvedValue(undefined),
             touch: jest.fn()
         } as unknown as FastifySessionObject & Partial<{ data: TestSession }>;
 
-        httpSession = new FastifyHttpSession<TestSession>(session);
+        request = { session };
+        httpSession = new FastifyHttpSession<TestSession>(request);
     });
 
     describe('properties', () => {
@@ -111,16 +114,16 @@ describe('FastifyHttpSession', () => {
     });
 
     describe('reload', () => {
-        it('should resolve when regenerate succeeds', async () => {
+        it('should resolve when reload succeeds', async () => {
             await expect(httpSession.reload()).resolves.toBeUndefined();
 
-            expect(session.regenerate).toHaveBeenCalled();
+            expect(session.reload).toHaveBeenCalled();
         });
 
-        it('should reject when regenerate fails', async () => {
+        it('should reject when reload fails', async () => {
             const error = new Error('reload');
 
-            (session.regenerate as jest.Mock).mockRejectedValue(error);
+            (session.reload as jest.Mock).mockRejectedValue(error);
 
             await expect(httpSession.reload()).rejects.toThrow(error);
         });
@@ -158,6 +161,31 @@ describe('FastifyHttpSession', () => {
         });
     });
 
+    describe('replaced session', () => {
+        it('should read and write the session that replaced the first one', () => {
+            const replaced = { data: { role: 'user' } } as any;
+            request.session = replaced;
+
+            httpSession.set('userId', '3');
+
+            expect(replaced.data).toEqual({ role: 'user', userId: '3' });
+            expect((session as any).data.userId).toBe('1');
+        });
+
+        it('should create the data of a new session', () => {
+            request.session = {} as any;
+
+            expect(httpSession.get('userId')).toBeUndefined();
+        });
+
+        it('should keep the last session when it is destroyed', () => {
+            expect(httpSession.get('userId')).toBe('1');
+            request.session = null;
+
+            expect(httpSession.get('userId')).toBe('1');
+        });
+    });
+
     describe('touch', () => {
         it('should call touch', async () => {
             await httpSession.touch();
@@ -178,7 +206,7 @@ describe('FastifyHttpSession', () => {
                 touch: jest.fn()
             } as unknown as FastifySessionObject;
 
-            const wrapper = new FastifyHttpSession<TestSession>(sessionWithoutData);
+            const wrapper = new FastifyHttpSession<TestSession>({ session: sessionWithoutData });
 
             expect(wrapper.data).toEqual({});
         });
