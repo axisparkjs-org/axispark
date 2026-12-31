@@ -49,4 +49,10 @@ export interface McpPluginOptions extends PluginOptions {
      * A default timeout in milliseconds for every tool, resource and prompt. Handlers can override it with `@Timeout()`.
      */
     timeout?: number;
+    /**
+     * Whether the message of the unexpected errors is replaced by `Internal server error` in the responses, so internal details do not reach
+     * the clients. The original errors are logged. The errors created on purpose, such as `McpError` and the validation errors, keep their
+     * message. Defaults to true.
+     */
+    maskErrors?: boolean;
 }

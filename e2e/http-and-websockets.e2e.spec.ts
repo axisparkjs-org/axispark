@@ -49,7 +49,7 @@ describe('HTTP and WebSockets App', () => {
     it('should answer an unexpected HTTP error with a 500 status and body', async () => {
         const response = await fetch(`${E2eTestFactory.url}/api/users/fail/unexpected`);
         expect(response.status).toBe(500);
-        expect(await response.json()).toEqual(expect.objectContaining({ error: 'Unexpected failure', status: 500 }));
+        expect(await response.json()).toEqual(expect.objectContaining({ error: 'Internal server error', status: 500 }));
     });
 
     it('should answer a request to an unknown route with a 404 status', async () => {
@@ -66,7 +66,7 @@ describe('HTTP and WebSockets App', () => {
     });
 
     it('should acknowledge an unexpected WebSocket error with the event name', async () => {
-        expect(await emit('fail')).toEqual({ error: 'Unexpected failure', status: 1, description: "Event 'fail'" });
+        expect(await emit('fail')).toEqual({ error: 'Internal server error', status: 1, description: "Event 'fail'" });
     });
 
     afterAll(async () => {

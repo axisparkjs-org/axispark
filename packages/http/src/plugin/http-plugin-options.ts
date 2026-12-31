@@ -264,4 +264,10 @@ export interface HttpPluginOptions extends PluginOptions {
      * Whether to log all errors.
      */
     logErrors?: boolean;
+    /**
+     * Whether the message of the unexpected errors is replaced by `Internal server error` in the responses, so internal details do not reach
+     * the clients. The original errors are logged, unless `logErrors` is disabled. The errors created on purpose, such as `HttpError` and the validation errors, keep their
+     * message. Defaults to true.
+     */
+    maskErrors?: boolean;
 }

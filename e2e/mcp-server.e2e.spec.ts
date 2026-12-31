@@ -86,7 +86,7 @@ describe.each([
 
     it('should return thrown errors and timeouts as tool errors', async () => {
         const failed = await client.callTool({ name: 'fail', arguments: {} });
-        expect(failed).toEqual(expect.objectContaining({ isError: true, content: [{ type: 'text', text: 'Something went wrong' }] }));
+        expect(failed).toEqual(expect.objectContaining({ isError: true, content: [{ type: 'text', text: 'Internal server error' }] }));
 
         const slow = await client.callTool({ name: 'slow', arguments: {} });
         expect(slow).toEqual(expect.objectContaining({ isError: true, content: [{ type: 'text', text: 'Request timed out after 50ms' }] }));
