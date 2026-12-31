@@ -50,7 +50,7 @@ export class TodoController {
 }
 ```
 
-The built-in steps parse (`ParseInt`, `ParseFloat`, `ParseBoolean`, `ParseUuid`, `ParseEnum`, `ParseDate`, `ParseArray`), validate (`Min`, `Max`, `Range`, `MinLength`, `MaxLength`, `NotEmpty`, `Regex`, `ValidateSchema`) and transform (`Trim`, `LowerCase`, `UpperCase`) the parameters. `Default()` and `Optional()` handle the missing ones:
+The built-in steps parse (`ParseInt`, `ParseFloat`, `ParseBoolean`, `ParseUuid`, `ParseEnum`, `ParseDate`, `ParseArray`), validate (`Min`, `Max`, `Range`, `MinLength`, `MaxLength`, `NotEmpty`, `Regex`, `ValidateSchema`) and transform (`Trim`, `LowerCase`, `UpperCase`) the parameters. `ValidateSchema()` also validates the nested objects with `@ValidateNested()`; declare the class of the items of an array with `@NestedSchema(() => Item)`. `Default()` and `Optional()` handle the missing ones:
 
 ```ts
 @Get()

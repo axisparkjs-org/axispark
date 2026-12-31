@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@axisparkjs/di';
 import { Logger } from '@axisparkjs/logger';
 import { CLIENT_INFO_META_KEY, ProtocolError, ProtocolErrorCode, Server, ServerCapabilities, ServerContext } from '@modelcontextprotocol/server';
-import { MCP_LOGGER } from '../di/tokens';
+import { MCP_LOGGER, MCP_OPTIONS } from '../di/tokens';
+import type { McpPluginOptions } from '../plugin/mcp-plugin-options';
 import { McpCapabilityDefinition, McpDefinitions, McpResourceDefinition } from '../definitions';
 import { McpCapability, McpClientInfo, McpRequest, McpSession } from '../types';
 
@@ -31,7 +32,10 @@ export class McpServerBuilder {
     private info: McpServerInfo;
     private definitions: McpDefinitions = { tools: [], resources: [], prompts: [] };
 
-    constructor(@Inject(MCP_LOGGER) private readonly logger: Logger) {}
+    constructor(
+        @Inject(MCP_LOGGER) private readonly logger: Logger,
+        @Inject(MCP_OPTIONS) private readonly options: McpPluginOptions
+    ) {}
 
     /**
      * Configures the information and the capabilities of the servers created by the builder.
@@ -165,7 +169,8 @@ export class McpServerBuilder {
             response = await definition.handler({ request, session: this.createSession(ctx, transport), client: this.getClient(server, ctx) });
         } catch (error) {
             await this.logger.error(`Unexpected error handling MCP ${request.capability} '${request.name}'`, error instanceof Error ? error : undefined);
-            throw new ProtocolError(ProtocolErrorCode.InternalError, error instanceof Error ? error.message : String(error));
+            const message = error instanceof Error ? error.message : String(error);
+            throw new ProtocolError(ProtocolErrorCode.InternalError, this.options.maskErrors === false ? message : 'Internal server error');
         }
 
         if (response?.error) throw new ProtocolError(response.error.code, response.error.message, response.error.options?.data);

@@ -10,8 +10,6 @@ import { RouteMetadata } from '../metadata/route-metadata';
  */
 function Method(method: HttpMethod, value: string | Pick<RouteMetadata, 'path' | 'version'> = ''): MethodDecorator {
     return (target, propertyKey) => {
-        const routes = Metadata.get<RouteMetadata[]>(MetadataKeys.ROUTE, target) ?? [];
-
         const metadata: RouteMetadata = {
             target: Metadata.normalizeTarget(target),
             propertyKey,
@@ -19,9 +17,8 @@ function Method(method: HttpMethod, value: string | Pick<RouteMetadata, 'path' |
             path: typeof value === 'string' ? value : value.path,
             version: typeof value === 'string' ? undefined : value.version
         };
-        routes.push(metadata);
 
-        Metadata.define(MetadataKeys.ROUTE, routes, target);
+        Metadata.append(MetadataKeys.ROUTE, metadata, target, undefined, (inherited) => inherited.propertyKey === propertyKey);
         Metadata.define(MetadataKeys.ROUTE, metadata, target, propertyKey);
     };
 }

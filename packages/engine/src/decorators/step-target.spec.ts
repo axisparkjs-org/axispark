@@ -8,6 +8,7 @@ jest.mock('@axisparkjs/common', () => ({
     Metadata: {
         get: jest.fn(),
         define: jest.fn(),
+        append: jest.requireActual('@axisparkjs/common').Metadata.append,
         normalizeTarget: jest.fn((target) => target)
     },
     MetadataKeys: {

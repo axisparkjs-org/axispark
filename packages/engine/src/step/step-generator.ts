@@ -47,7 +47,8 @@ export class StepGenerator implements Generator<StepDefinition[]> {
             for (const methodMetadata of methodMetadatas) {
                 if (methodMetadata.type !== tagetMetadata.type) continue;
 
-                steps.push(StepDefinition.fromMetadata(methodMetadata, tagetMetadata));
+                // An inherited method runs on the subclass, not on the class that declares it.
+                steps.push(StepDefinition.fromMetadata({ ...methodMetadata, target }, tagetMetadata));
             }
         }
 

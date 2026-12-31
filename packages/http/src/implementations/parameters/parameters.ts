@@ -88,7 +88,8 @@ export class QueryResolver implements ParameterResolver<string | string[]> {
 @Injectable()
 export class HeaderResolver implements ParameterResolver<string | string[] | undefined> {
     resolve(httpContext: HttpContext, parameter: ParameterDefinition) {
-        return httpContext.request.headers[parameter.field as string];
+        // Node.js stores the names of the headers in lower case.
+        return httpContext.request.headers[(parameter.field as string)?.toLowerCase()];
     }
 }
 @Injectable()

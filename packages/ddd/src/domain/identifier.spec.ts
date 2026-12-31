@@ -24,6 +24,12 @@ describe('Identifier', () => {
         expect(id1.equals(id3)).toBe(false);
     });
 
+    it('should not be equal to an identifier of another class with the same value', () => {
+        class OrderIdentifier extends TestIdentifier {}
+
+        expect(new TestIdentifier('123').equals(new OrderIdentifier('123'))).toBe(false);
+    });
+
     it('should validate the value', () => {
         expect(() => new TestIdentifier('')).toThrow('Identifier is required');
     });

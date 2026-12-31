@@ -119,6 +119,7 @@ export class SocketIOWebSocketAdapter implements WebSocketAdapter {
     }
 
     async stop(): Promise<void> {
-        await this.io.close();
+        // The engine is created when the server is attached or listens, and `close()` fails without it.
+        if (this.io?.engine) await this.io.close();
     }
 }

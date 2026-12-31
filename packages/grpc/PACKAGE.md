@@ -118,7 +118,7 @@ Throw a subclass of `GrpcError` to answer with its status, such as `GrpcNotFound
 
 - `@Timeout()` answers `DEADLINE_EXCEEDED`. With `timeout: true`, every method has the default timeout of `timeoutOptions.time` (5000 ms). For streaming responses, the timeout covers the execution until the handler returns the iterable, not the consumption of the stream. The deadline of the client is not an engine timeout: when it expires, the call is cancelled and `@Signal()` is aborted.
 - `rateLimit: true` limits the calls per client and method, and answers `RESOURCE_EXHAUSTED` with the trailer `retry-after-ms`. `rateLimitOptions.by` identifies the clients by `'address'` (default), `'peer'`, `'metadata:<key>'` or a function.
-- `@Cache()` caches the responses of unary methods, by the request message with its keys sorted. Streaming methods are never cached.
+- `@Cache()` caches the responses of unary methods, by the request message with its keys sorted. The calls with `authorization` or `cookie` metadata are not cached without a custom `key`, so the response of a user never reaches another one. To cache per user, include the user in the key: `@Cache({ key: (context) => (context as SecurityContext<User>).data?.id })`. Streaming methods are never cached.
 
 ## Health and reflection
 

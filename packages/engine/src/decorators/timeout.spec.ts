@@ -61,6 +61,10 @@ describe('Timeout', () => {
             );
         });
 
+        it.each([3e9, Number.POSITIVE_INFINITY])('should throw an error that suggests @NoTimeout() for a time of %p', (time) => {
+            expect(() => Timeout(time)).toThrow(/must not be greater than 2147483647 milliseconds .* Use @NoTimeout\(\) to disable the timeout\./);
+        });
+
         it('should not define any metadata', () => {
             const defineSpy = jest.spyOn(Metadata, 'define');
             defineSpy.mockClear();

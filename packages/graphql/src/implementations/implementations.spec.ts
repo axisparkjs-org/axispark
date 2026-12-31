@@ -289,6 +289,19 @@ describe('GraphQLCacheResolver', () => {
         expect(resolver.resolve(contextOf('query', { args: undefined }), {} as any)).toBe('{}');
     });
 
+    it.each([
+        ['authorization header', { headers: { authorization: 'Bearer a' } }],
+        ['cookie header', { headers: { cookie: 'sid=a' } }],
+        ['connection parameters', { headers: {}, connectionParams: { token: 'a' } }]
+    ])('does not cache the operations with credentials without a custom key (%s)', (_name, request: any) => {
+        expect(resolver.resolve(contextOf('query', { request }), {} as any)).toBeUndefined();
+        expect(resolver.resolve(contextOf('query', { request }), { key: () => 'user-a' } as any)).toBe('user-a');
+    });
+
+    it('caches the operations of a connection without parameters', () => {
+        expect(resolver.resolve(contextOf('query', { args: {}, request: { headers: {}, connectionParams: {} } as any }), {} as any)).toBe('{}');
+    });
+
     it('caches the other fields only with a custom key, and never the subscriptions', () => {
         const key = jest.fn().mockReturnValue('custom');
 

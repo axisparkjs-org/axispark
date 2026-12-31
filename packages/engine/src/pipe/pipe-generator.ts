@@ -28,7 +28,11 @@ export class PipeGenerator implements Generator<PipeDefinition[]> {
 
         const pipes: PipeDefinition[] = [];
         for (const parameter of parameters) {
-            const finalPipes = [...classPipes, ...methodPipes, ...parameterPipes.filter((x) => x.parameterIndex === parameter.parameterIndex)];
+            const finalPipes = [
+                ...classPipes,
+                ...methodPipes,
+                ...parameterPipes.filter((x) => x.parameterIndex === parameter.parameterIndex && this.belongsTo(x, parameter))
+            ];
             const pipeSteps = [];
             for (const pipe of finalPipes) {
                 for (const step of pipe.steps) {
@@ -42,5 +46,12 @@ export class PipeGenerator implements Generator<PipeDefinition[]> {
             pipes.push(new PipeDefinition(parameter, pipeSteps));
         }
         return pipes;
+    }
+
+    /*
+     * The parameters declared by a method that overrides another one do not get the pipes that the parent class declares for its own ones.
+     */
+    private belongsTo(pipe: PipeMetadata, parameter: ParameterDefinition): boolean {
+        return pipe.target === parameter.target || pipe.target.prototype instanceof parameter.target;
     }
 }

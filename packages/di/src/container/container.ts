@@ -19,7 +19,7 @@ export class Container implements Initializable {
     private readonly pendingSingletons = new PendingInstances();
 
     /**
-     * Initializes the container by scanning for classes decorated with `@Injectable` and binding them to the container. It retrieves metadata for injectable classes and registers them with their respective tokens and scopes. This method should be called after all providers have been registered to ensure that the container is properly initialized: the tokens and classes that already have a provider keep it.
+     * Initializes the container by scanning for classes decorated with `@Injectable` and binding them to the container. It retrieves metadata for injectable classes and registers them with their respective scopes. The token of `@InjectableToken()` is bound as an alias of its class, so both resolve to the same instance. This method should be called after all providers have been registered to ensure that the container is properly initialized: the tokens and classes that already have a provider keep it.
      */
     init() {
         // Taken before binding the classes: when several of them share a token, the last one still wins.
@@ -31,7 +31,7 @@ export class Container implements Initializable {
                 scope: InjectableScopes.Singleton
             };
             if (injectableTokenMetadata && !bound.has(injectableTokenMetadata.injectionToken)) {
-                this.bind({ token: injectableTokenMetadata.injectionToken, useClass: entry, scope: injectableScopeMetadata.scope });
+                this.bind({ token: injectableTokenMetadata.injectionToken, useExisting: entry });
             }
 
             if (!this.providers.has(entry)) this.bind({ token: entry, useClass: entry, scope: injectableScopeMetadata.scope });

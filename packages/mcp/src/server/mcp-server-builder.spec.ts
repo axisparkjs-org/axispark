@@ -8,10 +8,11 @@ class Target {}
 
 describe('McpServerBuilder', () => {
     const logger = { error: jest.fn() };
+    const options: { maskErrors?: boolean } = {};
     let client: Client;
 
     const connect = async (definitions: McpDefinitions, instructions?: string) => {
-        const builder = new McpServerBuilder(logger as any);
+        const builder = new McpServerBuilder(logger as any, options as any);
         builder.configure({ name: 'test', version: '2.0.0', instructions }, definitions);
         const server = builder.build('stdio');
         const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -86,7 +87,7 @@ describe('McpServerBuilder', () => {
         });
         await expect(client.callTool({ name: 'throw', arguments: {} })).rejects.toMatchObject({
             code: McpErrorCode.InternalError,
-            message: expect.stringContaining('Unexpected')
+            message: expect.stringContaining('Internal server error')
         });
         expect(logger.error).toHaveBeenCalledWith("Unexpected error handling MCP tool 'throw'", expect.any(Error));
     });
@@ -94,12 +95,17 @@ describe('McpServerBuilder', () => {
     it('should log and convert values thrown by the handlers that are not errors', async () => {
         await connect({ tools: [tool('reject', jest.fn().mockRejectedValue('plain'))], resources: [], prompts: [] });
 
+        await expect(client.callTool({ name: 'reject', arguments: {} })).rejects.toMatchObject({
+            message: expect.stringContaining('Internal server error')
+        });
+        options.maskErrors = false;
         await expect(client.callTool({ name: 'reject', arguments: {} })).rejects.toMatchObject({ message: expect.stringContaining('plain') });
+        delete options.maskErrors;
         expect(logger.error).toHaveBeenCalledWith("Unexpected error handling MCP tool 'reject'", undefined);
     });
 
     it('should create the session and the client from the HTTP request and the request envelope', () => {
-        const builder = new McpServerBuilder(logger as any) as any;
+        const builder = new McpServerBuilder(logger as any, options as any) as any;
         const ctx = {
             sessionId: 'session',
             http: { authInfo: { token: 't' }, req: new Request('http://localhost/mcp', { headers: { 'x-tenant': 'acme' } }) },

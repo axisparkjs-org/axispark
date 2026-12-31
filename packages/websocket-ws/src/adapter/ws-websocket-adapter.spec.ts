@@ -356,6 +356,10 @@ describe('WsWebSocketAdapter', () => {
             socket.destroy();
         });
 
+        it('stops without errors when it was not initialized', async () => {
+            await expect(new WsWebSocketAdapter({} as any, {} as any).stop()).resolves.toBeUndefined();
+        });
+
         it('closes the connections with the code 1001 and the server when it stops', async () => {
             await start([event('/', 'ping', jest.fn())]);
             const client = await connected();

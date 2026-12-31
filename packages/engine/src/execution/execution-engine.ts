@@ -39,6 +39,9 @@ export class ExecutionEngine implements Executable {
      *
      * Every execution has its own `AbortSignal`, set in `context.signal`. It is aborted with an `ExecutionTimeoutError` before the timeout resolver runs, and with the reason of the signal given by the transport in `context.signal`, if any, when that signal is aborted. When the client stops waiting and the handler fails because of the abort, the catch steps are skipped, so the error is not handled as a failure of the handler, and the result processor receives `undefined` so the transport can end the request. The listener added to the signal of the transport is removed when the execution ends.
      *
+     * When the signal is aborted before the handler is invoked, the remaining before steps and the handler do not run. A step or a handler
+     * that is already running receives the abort through the signal, and its result is discarded. The after steps always run.
+     *
      * When an `ExecutionInstrumentation` is registered, the execution runs through its `wrap` method.
      * @param context The execution context to be processed.
      * @returns A promise that resolves with the result of the execution (its outcome, its error and whether it came from the cache) when it
@@ -74,10 +77,12 @@ export class ExecutionEngine implements Executable {
         let invoked = false;
         try {
             const execution = async () => {
-                for (const step of plan.before) await this.handlerInvoker.invoke(step, context);
+                // Once the signal is aborted, by the timeout or by the transport, no other step starts and the handler is not invoked.
+                for (const step of plan.before) await this.handlerInvoker.invoke(step, context, controller.signal);
+                controller.signal.throwIfAborted();
                 const invoke = async () => {
                     invoked = true;
-                    return await this.handlerInvoker.invoke(plan.handler, context);
+                    return await this.handlerInvoker.invoke(plan.handler, context, controller.signal);
                 };
                 if (!plan.cache) return await invoke();
 

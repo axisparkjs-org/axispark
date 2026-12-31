@@ -1,4 +1,4 @@
-import { Pipe, RateLimit, Signal, Timeout, ValidateSchema } from '@axisparkjs/engine';
+import { Cache, Pipe, RateLimit, Signal, Timeout, ValidateSchema } from '@axisparkjs/engine';
 import { GrpcMetadata, GrpcMethod, GrpcNotFoundError, GrpcRequest, GrpcService, GrpcStream } from '@axisparkjs/grpc';
 import { GetUserRequest, UserService } from './users';
 
@@ -51,6 +51,13 @@ export class UserGrpcService {
     @RateLimit({ limit: 2, ttl: 60_000 })
     limited() {
         return {};
+    }
+
+    // The calls with credentials are not cached without a custom key, so each user receives their own response.
+    @GrpcMethod()
+    @Cache({ ttl: 60_000 })
+    currentUser(@GrpcMetadata('authorization') authorization: string | undefined) {
+        return { name: `user ${authorization ?? 'anonymous'}` };
     }
 
     @GrpcMethod()

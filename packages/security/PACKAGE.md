@@ -65,7 +65,7 @@ export class BearerAuthenticator extends Authenticator {
 }
 ```
 
-`Authenticator.transports` defaults to `[ExecutionTransport.All]`. Override the static property to limit an implementation to specific transports. The top-level `authenticator.transports` option can independently disable authentication middleware for selected transports.
+`Authenticator.transports` defaults to `[ExecutionTransport.All]`. Override the static property to limit an implementation to specific transports. The top-level `authenticator.transports` option can independently disable authentication middleware for selected transports, whose `@Secured()` handlers then reject every call.
 
 If multiple authenticators are enabled, they run in order. The first truthy result is stored as `SecurityContext.data`; the engine sets `authenticated` and `authenticationMethod`, then stops. A result of `undefined`, `null`, `false`, `0`, or `''` is treated as failure. This also means public endpoints may still have an optional identity attached when credentials are valid.
 
@@ -123,9 +123,9 @@ export class AdminController {
 
 The package registers global steps for all execution transports. Their priorities make the sequence:
 
-1. **Authentication middleware** selects and runs authenticators (when enabled for the transport), and identifies whether the target is secured.
+1. **Authentication middleware** selects and runs authenticators (when enabled for the transport).
 2. **Authorization middleware** evaluates class and method policies and records each decision.
-3. **Authentication guard** rejects a secured target without a truthy authentication result.
+3. **Authentication guard** rejects a secured target without a truthy authentication result, also on the transports without authentication.
 4. **Authorization guard** rejects a secured target if any policy denied it.
 5. The handler runs only after the guards allow the execution.
 
@@ -155,7 +155,7 @@ SecurityPluginOptionsFactory.create({
 
 `all` can be useful for plugin-driven applications, but any injectable authenticator subclass discovered by the registry can participate. Use `selected` when the application should control precisely which credential mechanisms run.
 
-Include every protected transport in the middleware-level `transports` list. The authentication engine also discovers `@Secured()` metadata and sets the flag that the guards use to enforce security. If the authentication middleware is disabled for a transport, that discovery does not run there, so the security guards will not enforce `@Secured()` on that transport.
+Include every transport with protected handlers in the middleware-level `transports` list. `@Secured()` is always enforced: on a transport that is not in the list the authenticators do not run, so the guards reject every call to its secured handlers with an `AuthenticationError`. The plugin logs a warning for each class with these handlers when it starts.
 
 ## Handle security errors
 
