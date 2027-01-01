@@ -6,6 +6,8 @@ import { RepositoryDefinition } from '../repository/repository-definition';
 import { RepositoryGenerator } from '../repository/repository-generator';
 import { TransactionManager } from '../transactions/transaction-manager';
 import { DataPlugin } from './data-plugin';
+import { MigrationGenerator } from '../migrations/migration-generator';
+import { MigrationRunner } from '../migrations/migration-runner';
 
 describe('DataPlugin', () => {
     const healthEngine = {
@@ -18,6 +20,14 @@ describe('DataPlugin', () => {
         child: jest.fn().mockReturnValue(childLogger)
     };
 
+    const migrationGenerator = { generate: jest.fn().mockResolvedValue([]) };
+    const migrationRunner = { register: jest.fn(), pending: jest.fn().mockResolvedValue([]), run: jest.fn().mockResolvedValue([]) };
+    /** Resolves the migration services, and the rest of the tokens with the given function. */
+    const withMigrations =
+        (get: (token: unknown) => Promise<unknown>) =>
+        async (token: unknown): Promise<unknown> =>
+            token === MigrationGenerator ? migrationGenerator : token === MigrationRunner ? migrationRunner : get(token);
+
     beforeEach(() => {
         jest.clearAllMocks();
     });
@@ -29,7 +39,7 @@ describe('DataPlugin', () => {
     });
 
     it('binds options, logger, data sources, and generated repositories', async () => {
-        const dataSource = { name: 'primary' };
+        const dataSource = { name: 'primary', options: {}, migrations: [] };
         const repositoryTarget = class UserRepository {};
         const entityTarget = class UserEntity {};
         const implementation = {};
@@ -44,14 +54,16 @@ describe('DataPlugin', () => {
         };
         const transactionManager = {};
         const injector = {
-            get: jest.fn(async (token: unknown) =>
-                token === DataSourceConnectionManager
-                    ? connectionManager
-                    : token === HealthEngine
-                      ? healthEngine
-                      : token === TransactionManager
-                        ? transactionManager
-                        : repositoryGenerator
+            get: jest.fn(
+                withMigrations(async (token: unknown) =>
+                    token === DataSourceConnectionManager
+                        ? connectionManager
+                        : token === HealthEngine
+                          ? healthEngine
+                          : token === TransactionManager
+                            ? transactionManager
+                            : repositoryGenerator
+                )
             )
         };
         const container = { bind: jest.fn() };
@@ -75,7 +87,10 @@ describe('DataPlugin', () => {
         });
         expect(injector.get).toHaveBeenNthCalledWith(3, TransactionManager);
         expect(TransactionManager.getActive()).toBe(transactionManager);
-        expect(injector.get).toHaveBeenNthCalledWith(4, HealthEngine);
+        expect(injector.get).toHaveBeenNthCalledWith(4, MigrationGenerator);
+        expect(injector.get).toHaveBeenNthCalledWith(5, MigrationRunner);
+        expect(migrationRunner.register).toHaveBeenCalledWith([]);
+        expect(injector.get).toHaveBeenNthCalledWith(6, HealthEngine);
         expect(healthEngine.register).toHaveBeenCalledWith(expect.any(DataSourceHealthIndicator), { name: 'data:primary' });
         expect(childLogger.info).toHaveBeenCalledWith('Repositories registered: UserRepository');
         expect(childLogger.info).toHaveBeenCalledWith('Plugin registered');
@@ -97,8 +112,10 @@ describe('DataPlugin', () => {
         };
         const repositoryGenerator = { generate: jest.fn().mockResolvedValue([]) };
         const injector = {
-            get: jest.fn(async (token: unknown) =>
-                token === DataSourceConnectionManager ? connectionManager : token === HealthEngine ? healthEngine : repositoryGenerator
+            get: jest.fn(
+                withMigrations(async (token: unknown) =>
+                    token === DataSourceConnectionManager ? connectionManager : token === HealthEngine ? healthEngine : repositoryGenerator
+                )
             )
         };
         const plugin = new DataPlugin(logger as any, injector as any);
@@ -112,12 +129,12 @@ describe('DataPlugin', () => {
     it('does not register health checks when they are disabled', async () => {
         const connectionManager = {
             createConnections: jest.fn().mockResolvedValue(undefined),
-            getAllConnections: jest.fn(() => new Map([['primary', {}]])),
+            getAllConnections: jest.fn(() => new Map([['primary', { options: {}, migrations: [] }]])),
             destroyConnections: jest.fn().mockResolvedValue(undefined)
         };
         const repositoryGenerator = { generate: jest.fn().mockResolvedValue([]) };
         const injector = {
-            get: jest.fn(async (token: unknown) => (token === DataSourceConnectionManager ? connectionManager : repositoryGenerator))
+            get: jest.fn(withMigrations(async (token: unknown) => (token === DataSourceConnectionManager ? connectionManager : repositoryGenerator)))
         };
         const plugin = new DataPlugin(logger as any, injector as any);
 
@@ -136,8 +153,10 @@ describe('DataPlugin', () => {
         };
         const repositoryGenerator = { generate: jest.fn() };
         const injector = {
-            get: jest.fn(async (token: unknown) =>
-                token === DataSourceConnectionManager ? connectionManager : token === HealthEngine ? healthEngine : repositoryGenerator
+            get: jest.fn(
+                withMigrations(async (token: unknown) =>
+                    token === DataSourceConnectionManager ? connectionManager : token === HealthEngine ? healthEngine : repositoryGenerator
+                )
             )
         };
         const plugin = new DataPlugin(logger as any, injector as any);

@@ -1,5 +1,6 @@
 import { PluginOptions } from '@axisparkjs/core';
 import { DataSourceOptions } from 'typeorm';
+import { MigrationsOptions } from '../migrations/migrations-options';
 
 /** A named TypeORM connection managed by {@link DataPlugin}. */
 export interface DataSourceConfig {
@@ -24,4 +25,10 @@ export interface DataPluginOptions extends PluginOptions {
      * Whether a health check is registered in the `HealthEngine` for each data source. Defaults to `true`.
      */
     healthChecks?: boolean;
+
+    /**
+     * Settings of the migrations decorated with `@Migration`: what to do with the pending ones at startup, the transaction mode
+     * and the lock between instances. By default, the migrations do not run at startup.
+     */
+    migrations?: MigrationsOptions;
 }

@@ -75,6 +75,7 @@ export const MetadataKeys = {
 
     /* Data */
     REPOSITORY: new MetadataKey('repository'),
+    MIGRATION: new MetadataKey('migration'),
 
     /* Security */
     SECURED: new MetadataKey('secured')
