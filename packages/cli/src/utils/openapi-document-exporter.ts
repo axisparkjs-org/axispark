@@ -1,6 +1,5 @@
-import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
+import { ApplicationLoader } from './application-loader';
 
 /** The options of an export of the OpenAPI document. */
 export interface OpenApiExportOptions {
@@ -14,13 +13,6 @@ export interface OpenApiExportOptions {
     format?: 'json' | 'yaml';
 }
 
-/** The parts of an AxiSpark.js application that the exporter uses. */
-interface ExportedApplication {
-    init(): Promise<void>;
-    get<T>(token: unknown): Promise<T>;
-    destroy(): Promise<void>;
-}
-
 /** The parts of the OpenAPI document that the exporter uses. */
 interface ExportedDocument {
     writeToFile(path: string, format?: 'json' | 'yaml'): Promise<void>;
@@ -32,14 +24,14 @@ interface ExportedDocument {
  * the application. The modules are loaded from the project, so they are the same instances that the application uses.
  */
 export class OpenApiDocumentExporter {
-    private readonly projectRequire: NodeJS.Require;
+    private readonly loader: ApplicationLoader;
 
     /**
      * Creates the exporter of a project.
      * @param cwd The folder of the project.
      */
     constructor(private readonly cwd: string) {
-        this.projectRequire = createRequire(path.join(cwd, 'package.json'));
+        this.loader = new ApplicationLoader(cwd);
     }
 
     /**
@@ -48,12 +40,8 @@ export class OpenApiDocumentExporter {
      * @returns The absolute path of the written file.
      */
     public async export(options: OpenApiExportOptions): Promise<string> {
-        const entry = path.resolve(this.cwd, options.entry);
-        if (!existsSync(entry)) throw new Error(`The entry "${options.entry}" does not exist.`);
-        if (/\.[cm]?ts$/.test(entry)) this.registerTypeScript();
-
-        const openapi = this.load<{ OPENAPI_DOCUMENT?: unknown }>('@axisparkjs/openapi', 'Install @axisparkjs/openapi in the project.');
-        const app = this.findApplication(this.projectRequire(entry), options.exportName ?? 'app', options.entry);
+        const openapi = this.loader.require<{ OPENAPI_DOCUMENT?: unknown }>('@axisparkjs/openapi', 'Install @axisparkjs/openapi in the project.');
+        const app = this.loader.load(options.entry, options.exportName ?? 'app');
         const output = path.resolve(this.cwd, options.output);
 
         await app.init();
@@ -65,26 +53,5 @@ export class OpenApiDocumentExporter {
             await app.destroy();
         }
         return output;
-    }
-
-    private registerTypeScript(): void {
-        const tsNode = this.load<{ register(options: object): void }>('ts-node', 'Install ts-node in the project, or use the built JavaScript entry.');
-        tsNode.register({ transpileOnly: true });
-    }
-
-    private findApplication(module: Record<string, unknown>, exportName: string, entry: string): ExportedApplication {
-        const app = (module[exportName] ?? module.default) as Partial<ExportedApplication> | undefined;
-        if (!app || typeof app.init !== 'function' || typeof app.get !== 'function' || typeof app.destroy !== 'function') {
-            throw new Error(`"${entry}" does not export an AxiSpark.js application as "${exportName}" or as the default export.`);
-        }
-        return app as ExportedApplication;
-    }
-
-    private load<T>(module: string, hint: string): T {
-        try {
-            return this.projectRequire(module) as T;
-        } catch (error) {
-            throw new Error(`Cannot load "${module}" from the project: ${(error as Error).message.split('\n')[0]}. ${hint}`, { cause: error });
-        }
     }
 }

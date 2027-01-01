@@ -8,6 +8,10 @@ import { DataSourceConnectionManager } from '../connections';
 import { RepositoryGenerator } from '../repository/repository-generator';
 import { DataSourceHealthIndicator } from '../health';
 import { TransactionManager } from '../transactions/transaction-manager';
+import { MigrationGenerator } from '../migrations/migration-generator';
+import { MigrationRunner } from '../migrations/migration-runner';
+import { MIGRATIONS_ON_START_ENV, MigrationsOnStart } from '../migrations/migrations-options';
+import { PendingMigrationsError } from '../errors/pending-migrations-error';
 
 /**
  * A plugin for integrating Data persistence into the application.
@@ -42,6 +46,7 @@ export class DataPlugin extends Plugin {
         this.registerContainerBindings();
         await this.registerDataSourcesAndRepositories();
         await this.registerTransactionManager();
+        await this.registerMigrations();
         await this.registerHealthChecks();
 
         await this.logger.info(`Plugin registered`);
@@ -81,6 +86,55 @@ export class DataPlugin extends Plugin {
     private async registerTransactionManager(): Promise<void> {
         this.transactionManager = await this.injector.get(TransactionManager);
         TransactionManager.setActive(this.transactionManager);
+    }
+
+    private async registerMigrations(): Promise<void> {
+        const onStart = this.migrationsOnStart();
+        const definitions = await (await this.injector.get(MigrationGenerator)).generate();
+        const runner = await this.injector.get(MigrationRunner);
+        runner.register(definitions);
+        if (definitions.length > 0) await this.logger.info(`Migrations registered: ${definitions.map((definition) => definition.id).join(', ')}`);
+        await this.warnMigrationsMisconfiguration(definitions.map((definition) => definition.dataSourceName));
+
+        if (onStart === 'verify') {
+            const pending = await runner.pending();
+            if (pending.length > 0) throw new PendingMigrationsError(pending.map((migration) => `${migration.dataSource}: ${migration.name}`));
+        } else if (onStart === 'run') {
+            const executed = await runner.run();
+            await this.logger.info(`Migrations executed: ${executed.length > 0 ? executed.map((migration) => migration.name).join(', ') : 'none pending'}`);
+        }
+    }
+
+    private migrationsOnStart(): MigrationsOnStart {
+        const override = process.env[MIGRATIONS_ON_START_ENV];
+        if (override === undefined || override === '') return this.options.migrations?.onStart ?? 'none';
+        if (override !== 'none' && override !== 'verify' && override !== 'run') {
+            throw new Error(`Invalid value '${override}' of ${MIGRATIONS_ON_START_ENV}: use none, verify or run.`);
+        }
+        return override;
+    }
+
+    private async warnMigrationsMisconfiguration(decorated: string[]): Promise<void> {
+        for (const [name, dataSource] of this.dataSourceConnectionManager.getAllConnections().entries()) {
+            const options = dataSource.options;
+            if (options.migrationsRun) {
+                await this.logger.warn(
+                    `Data source '${name}' has 'migrationsRun: true': TypeORM runs its migrations inside initialize(), before the @Migration ones are added and without the lock. Use the 'migrations.onStart' option of the DataPlugin instead.`
+                );
+            }
+            if (dataSource.migrations.length === 0) continue;
+            if (options.synchronize) {
+                await this.logger.warn(
+                    `Data source '${name}' has 'synchronize: true' and migrations: the schema changes made by synchronize and by the migrations can conflict.`
+                );
+            }
+            const transactional =
+                (this.options.migrations?.transaction !== undefined && this.options.migrations.transaction !== 'none') ||
+                dataSource.migrations.some((migration) => migration.transaction === true);
+            if (options.type === 'mongodb' && decorated.includes(name) && transactional) {
+                await this.logger.warn(`Data source '${name}' uses MongoDB: its migrations run without a transaction.`);
+            }
+        }
     }
 
     private async registerHealthChecks(): Promise<void> {

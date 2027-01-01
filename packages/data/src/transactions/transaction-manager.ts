@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@axisparkjs/di';
 import { Logger } from '@axisparkjs/logger';
 import { DataSource, EntityManager } from 'typeorm';
 import { DataSourceConnectionManager } from '../connections';
+import { DataSourceSelector } from '../connections/data-source-selector';
 import { DATA_LOGGER } from '../di';
 import { TransactionContext } from './transaction-context';
 import { TransactionOptions } from './transaction-options';
@@ -84,19 +85,7 @@ export class TransactionManager {
     }
 
     private getDataSource(name?: string): [string, DataSource] {
-        const connections = this.dataSourceConnectionManager.getAllConnections();
-        if (name === undefined) {
-            if (connections.size !== 1) {
-                throw new Error(
-                    `The 'dataSource' transaction option is required when ${connections.size} data sources are configured. Available data sources: ${[...connections.keys()].join(', ')}.`
-                );
-            }
-            return [...connections.entries()][0];
-        }
-
-        const dataSource = connections.get(name);
-        if (!dataSource) throw new Error(`Data source '${name}' not found. Available data sources: ${[...connections.keys()].join(', ')}.`);
-        return [name, dataSource];
+        return new DataSourceSelector(this.dataSourceConnectionManager.getAllConnections(), 'transaction').select(name);
     }
 
     private warnMongoDB(name: string): void {
