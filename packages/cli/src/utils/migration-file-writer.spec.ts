@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { MigrationFileWriter } from './migration-file-writer';
@@ -32,6 +32,18 @@ describe('MigrationFileWriter', () => {
         const content = await readFile(file, 'utf8');
         expect(content).toMatch(/@Migration\(\{ name: '2fa-codes', timestamp: \d{13}, dataSource: 'PRIMARY' \}\)/);
         expect(content).toContain('export class M2faCodesMigration implements DataMigration {');
+    });
+
+    it('escapes the data source as a TypeScript string', async () => {
+        const file = await new MigrationFileWriter(project).write({ name: 'a', directory: 'm', dataSource: `it's\\"\n`, timestamp: 1798761600000 });
+
+        expect(await readFile(file, 'utf8')).toContain(`dataSource: 'it\\'s\\\\"\\n' })`);
+    });
+
+    it('rethrows the errors of the file system', async () => {
+        await writeFile(path.join(project, 'm'), '');
+
+        await expect(new MigrationFileWriter(project).write({ name: 'a', directory: 'm/sub' })).rejects.toThrow(/EEXIST|ENOTDIR/);
     });
 
     it('rejects an invalid name and an existing file', async () => {

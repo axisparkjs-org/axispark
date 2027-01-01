@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -38,11 +37,22 @@ export class MigrationFileWriter {
 
         const timestamp = options.timestamp ?? Date.now();
         const file = path.resolve(this.cwd, options.directory, `${timestamp}-${name}.migration.ts`);
-        if (existsSync(file)) throw new Error(`The file "${path.relative(this.cwd, file)}" already exists.`);
 
         await mkdir(path.dirname(file), { recursive: true });
-        await writeFile(file, this.render(name, timestamp, options.dataSource));
+        try {
+            // The 'wx' flag fails if the file exists, without a separate check that another process could race.
+            await writeFile(file, this.render(name, timestamp, options.dataSource), { flag: 'wx' });
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === 'EEXIST')
+                throw new Error(`The file "${path.relative(this.cwd, file)}" already exists.`, { cause: error });
+            throw error;
+        }
         return file;
+    }
+
+    /** Returns the text as a single-quoted TypeScript string literal, with the backslashes, quotes and line breaks escaped. */
+    private quote(text: string): string {
+        return `'${JSON.stringify(text).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'")}'`;
     }
 
     private render(name: string, timestamp: number, dataSource?: string): string {
@@ -51,7 +61,7 @@ export class MigrationFileWriter {
             .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
             .join('')}Migration`;
         const safeClassName = /^\d/.test(className) ? `M${className}` : className;
-        const options = [`name: '${name}'`, `timestamp: ${timestamp}`, ...(dataSource ? [`dataSource: '${dataSource.replace(/'/g, "\\'")}'`] : [])];
+        const options = [`name: '${name}'`, `timestamp: ${timestamp}`, ...(dataSource ? [`dataSource: ${this.quote(dataSource)}`] : [])];
 
         return `import { DataMigration, Migration } from '@axisparkjs/data';
 import { QueryRunner } from 'typeorm';
