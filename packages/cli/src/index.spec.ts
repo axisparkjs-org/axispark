@@ -17,6 +17,12 @@ const CommandMock = jest.fn(() => ({
 const createCommand = { name: 'create' };
 const buildCommand = { name: 'build' };
 const openapiCommand = { name: 'openapi' };
+const migrationCommands = {
+    migrationCreateCommand: { name: 'migration:create' },
+    migrationRunCommand: { name: 'migration:run' },
+    migrationRevertCommand: { name: 'migration:revert' },
+    migrationStatusCommand: { name: 'migration:status' }
+};
 const handleCliError = jest.fn();
 
 jest.mock('commander', () => ({
@@ -34,6 +40,8 @@ jest.mock('./commands/build', () => ({
 jest.mock('./commands/openapi', () => ({
     openapiCommand
 }));
+
+jest.mock('./commands/migration', () => migrationCommands);
 
 jest.mock('./errors', () => ({
     handleCliError
@@ -67,6 +75,7 @@ describe('CLI', () => {
         expect(addCommand).toHaveBeenCalledWith(createCommand);
         expect(addCommand).toHaveBeenCalledWith(buildCommand);
         expect(addCommand).toHaveBeenCalledWith(openapiCommand);
+        Object.values(migrationCommands).forEach((command) => expect(addCommand).toHaveBeenCalledWith(command));
         expect(parseAsync).toHaveBeenCalledTimes(1);
         expect(handleCliError).not.toHaveBeenCalled();
     });
